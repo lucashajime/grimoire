@@ -157,6 +157,26 @@
 
   <script>
     /* ==========================================================================
+       0. CONFIGURAÇÃO DO FIREBASE (COLE SUAS CHAVES AQUI PARA O GITHUB PAGES)
+       ==========================================================================
+       Para ativar a sincronização automática em tempo real entre todos os seus
+       dispositivos, crie um projeto gratuito em https://console.firebase.google.com,
+       ative "Authentication (E-mail/Senha)" e "Cloud Firestore", e substitua os
+       valores abaixo pelos do seu aplicativo Web.
+       (Você também pode configurar diretamente pela interface clicando em
+       "Conectar Nuvem" no topo do site!)
+       ========================================================================== */
+    const USER_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyCk5-WIGE1tJtGLqtbt1knyIrYZoyETXRw",
+      authDomain: "grimoire-f584f.firebaseapp.com",
+      projectId: "grimoire-f584f",
+      storageBucket: "grimoire-f584f.firebasestorage.app",
+      messagingSenderId: "902825848448",
+      appId: "1:902825848448:web:dec048353b6734340cc065",
+      measurementId: "G-JP2THKXRCZ"
+    };
+
+    /* ==========================================================================
        1. CONSTANTES, PALETAS, ÍCONES E AVATARES SVG
        ========================================================================== */
     const AVAILABLE_ICONS = [
@@ -542,11 +562,331 @@
       selectedTreeNodeId: null,
       // Popover de cor aberto na toolbar
       openColorMenu: null, // { editorId, type: 'foreColor' | 'hiliteColor' } | null
-      saveStatus: 'Salvo automaticamente'
+      saveStatus: 'Salvo automaticamente',
+      // Estado da Nuvem (Firebase)
+      cloud: {
+        configured: false,
+        ready: false,
+        user: null,
+        status: 'local', // 'local' | 'logged-out' | 'syncing' | 'synced' | 'offline'
+        lastSyncAt: null,
+        hasLocalPendingUpload: false,
+        localOnlyWorldIds: []
+      }
     };
 
     let saveTimer = null;
+    let cloudSyncTimer = null;
     let lastFocusedEditorId = null;
+    let lastUserInputAt = 0;
+
+    /* ==========================================================================
+       4.1. COMPRESSÃO AUTOMÁTICA DE IMAGENS (OTIMIZADA PARA FIRESTORE < 1MB)
+       ========================================================================== */
+    function compressImageDataUrl(dataUrl, maxDim = 900, quality = 0.78) {
+      return new Promise((resolve) => {
+        if (!dataUrl || !dataUrl.startsWith('data:image/') || dataUrl.startsWith('data:image/svg')) {
+          return resolve(dataUrl);
+        }
+        const img = new Image();
+        img.onload = () => {
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            const ratio = Math.min(maxDim / width, maxDim / height);
+            width = Math.round(width * ratio);
+            height = Math.round(height * ratio);
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+          try {
+            let compressed = canvas.toDataURL('image/webp', quality);
+            if (!compressed.startsWith('data:image/webp')) {
+              compressed = canvas.toDataURL('image/jpeg', quality);
+            }
+            resolve(compressed.length < dataUrl.length ? compressed : dataUrl);
+          } catch (e) {
+            resolve(dataUrl);
+          }
+        };
+        img.onerror = () => resolve(dataUrl);
+        img.src = dataUrl;
+      });
+    }
+
+    /* ==========================================================================
+       4.2. SERVIÇO DE NUVEM EM TEMPO REAL (FIREBASE AUTH + FIRESTORE)
+       ========================================================================== */
+    const CloudSync = {
+      sdk: null,
+      app: null,
+      auth: null,
+      db: null,
+      unsubWorlds: null,
+      pendingRemoteDocs: null,
+
+      isPlaceholderConfig(cfg) {
+        if (!cfg || typeof cfg !== 'object') return true;
+        return !cfg.apiKey || !cfg.projectId || String(cfg.apiKey).includes('COLE_SUA_API_KEY') || String(cfg.projectId).includes('COLE_SEU_PROJECT_ID');
+      },
+
+      getActiveConfig() {
+        if (!this.isPlaceholderConfig(USER_FIREBASE_CONFIG)) {
+          return USER_FIREBASE_CONFIG;
+        }
+        try {
+          const saved = localStorage.getItem('grimorio_firebase_config');
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            if (!this.isPlaceholderConfig(parsed)) return parsed;
+          }
+        } catch (e) {}
+        return null;
+      },
+
+      translateAuthError(code = '') {
+        const map = {
+          'auth/invalid-credential': 'E-mail ou senha incorretos.',
+          'auth/wrong-password': 'Senha incorreta.',
+          'auth/user-not-found': 'Nenhuma conta encontrada com este e-mail.',
+          'auth/email-already-in-use': 'Este e-mail já está cadastrado. Tente entrar.',
+          'auth/weak-password': 'A senha deve ter pelo menos 6 caracteres.',
+          'auth/invalid-email': 'Formato de e-mail inválido.',
+          'auth/too-many-requests': 'Muitas tentativas. Aguarde alguns instantes e tente novamente.',
+          'auth/network-request-failed': 'Sem conexão com a internet no momento.',
+          'auth/operation-not-allowed': 'Ative o provedor "E-mail/Senha" no painel do Firebase Authentication.'
+        };
+        return map[code] || `Erro de autenticação (${code || 'desconhecido'}).`;
+      },
+
+      async init() {
+        const cfg = this.getActiveConfig();
+        if (!cfg) {
+          state.cloud.configured = false;
+          state.cloud.status = 'local';
+          return false;
+        }
+        state.cloud.configured = true;
+        try {
+          if (!this.sdk) {
+            const [appMod, authMod, fsMod] = await Promise.all([
+              import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js'),
+              import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js'),
+              import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js')
+            ]);
+            this.sdk = { ...appMod, ...authMod, ...fsMod };
+          }
+          if (!this.app) {
+            this.app = this.sdk.initializeApp(cfg);
+            this.auth = this.sdk.getAuth(this.app);
+            this.db = this.sdk.getFirestore(this.app);
+          }
+          state.cloud.ready = true;
+          this.sdk.onAuthStateChanged(this.auth, (user) => {
+            state.cloud.user = user || null;
+            if (user) {
+              state.cloud.status = navigator.onLine ? 'syncing' : 'offline';
+              this.startRealtimeListener(user.uid);
+            } else {
+              this.stopRealtimeListener();
+              state.cloud.status = 'logged-out';
+              state.cloud.hasLocalPendingUpload = false;
+              state.cloud.localOnlyWorldIds = [];
+            }
+            updateCloudStatusBadges();
+            render();
+          });
+          window.addEventListener('online', () => {
+            if (state.cloud.user) {
+              state.cloud.status = 'syncing';
+              updateCloudStatusBadges();
+              this.syncAllWorldsToCloud();
+            }
+          });
+          window.addEventListener('offline', () => {
+            if (state.cloud.user) {
+              state.cloud.status = 'offline';
+              updateCloudStatusBadges();
+            }
+          });
+          return true;
+        } catch (err) {
+          console.error('Erro ao iniciar Firebase:', err);
+          state.cloud.ready = false;
+          state.cloud.status = 'local';
+          showToast('Não foi possível conectar ao Firebase. Verifique suas chaves.', 'error');
+          return false;
+        }
+      },
+
+      stopRealtimeListener() {
+        if (this.unsubWorlds) {
+          try { this.unsubWorlds(); } catch (e) {}
+          this.unsubWorlds = null;
+        }
+      },
+
+      startRealtimeListener(uid) {
+        this.stopRealtimeListener();
+        const colRef = this.sdk.collection(this.db, 'users', uid, 'worlds');
+        this.unsubWorlds = this.sdk.onSnapshot(colRef, (snapshot) => {
+          const remoteWorlds = [];
+          snapshot.forEach(docSnap => {
+            const d = docSnap.data();
+            if (d && d.id) remoteWorlds.push(d);
+          });
+          this.handleRemoteSnapshot(remoteWorlds);
+        }, (err) => {
+          console.error('Erro onSnapshot Firestore:', err);
+          state.cloud.status = navigator.onLine ? 'offline' : 'offline';
+          updateCloudStatusBadges();
+          if (err?.code === 'permission-denied') {
+            showToast('Permissão negada no Firestore. Verifique as Regras de Segurança.', 'error');
+          }
+        });
+      },
+
+      handleRemoteSnapshot(remoteWorlds) {
+        const localWorlds = state.data?.worlds || [];
+        const remoteIds = new Set(remoteWorlds.map(w => w.id));
+        const localOnly = localWorlds.filter(w => !remoteIds.has(w.id));
+
+        state.cloud.localOnlyWorldIds = localOnly.map(w => w.id);
+        state.cloud.hasLocalPendingUpload = localOnly.length > 0;
+
+        // Se o usuário está digitando ativamente agora, adia a aplicação visual para não perder o cursor
+        const isEditingNow = (Date.now() - lastUserInputAt) < 2500 ||
+          (document.activeElement && (document.activeElement.isContentEditable || ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)));
+
+        if (isEditingNow && remoteWorlds.length > 0) {
+          this.pendingRemoteDocs = remoteWorlds;
+          state.cloud.status = 'synced';
+          updateCloudStatusBadges();
+          return;
+        }
+
+        this.mergeRemoteWorlds(remoteWorlds);
+      },
+
+      async mergeRemoteWorlds(remoteWorlds) {
+        if (!state.data) return;
+        const mergedMap = new Map();
+        // Mantém mundos locais que ainda não subiram
+        (state.data.worlds || []).forEach(w => mergedMap.set(w.id, w));
+        // Aplica mundos da nuvem se forem mais recentes ou novos
+        remoteWorlds.forEach(rw => {
+          const lw = mergedMap.get(rw.id);
+          const rTime = rw.updatedAt ? Date.parse(rw.updatedAt) : 0;
+          const lTime = lw?.updatedAt ? Date.parse(lw.updatedAt) : 0;
+          if (!lw || rTime >= lTime) {
+            ensureWorldStructures(rw);
+            mergedMap.set(rw.id, rw);
+          }
+        });
+
+        state.data.worlds = Array.from(mergedMap.values()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        await StorageDB.save(state.data);
+        state.cloud.status = navigator.onLine ? 'synced' : 'offline';
+        state.cloud.lastSyncAt = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        updateCloudStatusBadges();
+        render();
+      },
+
+      async saveWorldToCloud(world) {
+        if (!state.cloud.user || !this.db || !world) return;
+        if (!navigator.onLine) {
+          state.cloud.status = 'offline';
+          updateCloudStatusBadges();
+          return;
+        }
+        try {
+          state.cloud.status = 'syncing';
+          updateCloudStatusBadges();
+          world.updatedAt = new Date().toISOString();
+          const serialized = JSON.stringify(world);
+          const sizeBytes = new Blob([serialized]).size;
+          if (sizeBytes > 920000) {
+            showToast(`Atenção: o mundo "${world.name}" está muito pesado (${(sizeBytes / 1024).toFixed(0)} KB). Remova anexos grandes para continuar salvando na nuvem (limite 1 MB).`, 'error');
+            state.cloud.status = 'offline';
+            updateCloudStatusBadges();
+            return;
+          }
+          const docRef = this.sdk.doc(this.db, 'users', state.cloud.user.uid, 'worlds', world.id);
+          await this.sdk.setDoc(docRef, JSON.parse(serialized), { merge: true });
+          state.cloud.status = 'synced';
+          state.cloud.lastSyncAt = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+          updateCloudStatusBadges();
+        } catch (err) {
+          console.error('Erro ao salvar mundo no Firestore:', err);
+          state.cloud.status = 'offline';
+          updateCloudStatusBadges();
+          showToast('Falha ao sincronizar com a nuvem. Salvo localmente.', 'error');
+        }
+      },
+
+      async deleteWorldFromCloud(worldId) {
+        if (!state.cloud.user || !this.db || !navigator.onLine) return;
+        try {
+          const docRef = this.sdk.doc(this.db, 'users', state.cloud.user.uid, 'worlds', worldId);
+          await this.sdk.deleteDoc(docRef);
+        } catch (err) {
+          console.error('Erro ao excluir mundo da nuvem:', err);
+        }
+      },
+
+      async syncAllWorldsToCloud(onlyLocalPending = false) {
+        if (!state.cloud.user || !this.db) return;
+        const worlds = onlyLocalPending
+          ? state.data.worlds.filter(w => state.cloud.localOnlyWorldIds.includes(w.id))
+          : state.data.worlds;
+        for (const w of worlds) {
+          await this.saveWorldToCloud(w);
+        }
+        state.cloud.hasLocalPendingUpload = false;
+        state.cloud.localOnlyWorldIds = [];
+        showToast('Mundos sincronizados com a nuvem!');
+        render();
+      }
+    };
+
+    function getCloudBadgeInfo() {
+      const c = state.cloud;
+      if (!c.configured) {
+        return { label: 'Conectar Nuvem', dot: 'bg-stone-400', action: 'openFirebaseConfigModal()', title: 'Configure o Firebase para sincronizar entre dispositivos' };
+      }
+      if (!c.user) {
+        return { label: 'Entrar na Nuvem', dot: 'bg-amber-400', action: 'openAuthModal()', title: 'Faça login para salvar na nuvem' };
+      }
+      if (c.status === 'syncing') {
+        return { label: 'Sincronizando...', dot: 'bg-amber-400 animate-pulse', action: 'openAccountModal()', title: c.user.email };
+      }
+      if (c.status === 'offline') {
+        return { label: 'Offline (Salvo localmente)', dot: 'bg-red-400', action: 'openAccountModal()', title: 'Sem conexão — sincronizará quando voltar' };
+      }
+      return { label: 'Nuvem Conectada • Salvo', dot: 'bg-emerald-400', action: 'openAccountModal()', title: c.user.email };
+    }
+
+    function renderCloudStatusButton() {
+      const b = getCloudBadgeInfo();
+      return `
+        <button onclick="${b.action}" title="${escapeHtml(b.title)}"
+          class="cloud-status-btn px-3 py-1.5 rounded-xl bg-elevated border border-subtle hover:border-gold-400 text-xs font-medium text-primary flex items-center gap-2 transition">
+          <span class="w-2 h-2 rounded-full ${b.dot} shrink-0"></span>
+          <span class="truncate max-w-[175px]">${b.label}</span>
+        </button>
+      `;
+    }
+
+    function updateCloudStatusBadges() {
+      const b = getCloudBadgeInfo();
+      document.querySelectorAll('.cloud-status-btn').forEach(btn => {
+        btn.setAttribute('onclick', b.action);
+        btn.setAttribute('title', b.title);
+        btn.innerHTML = `<span class="w-2 h-2 rounded-full ${b.dot} shrink-0"></span><span class="truncate max-w-[175px]">${b.label}</span>`;
+      });
+    }
 
     // Preservação dinâmica do Range de seleção no editor rico
     let savedRange = null;
@@ -649,13 +989,34 @@
       if (el) el.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${text.includes('Salvando') ? 'bg-amber-400' : 'bg-emerald-400'}"></span> ${text}`;
     }
 
-    function scheduleSave() {
+    function scheduleSave(specificWorld = null) {
+      lastUserInputAt = Date.now();
       updateSaveIndicator('Salvando...');
       clearTimeout(saveTimer);
       saveTimer = setTimeout(async () => {
         await StorageDB.save(state.data);
-        updateSaveIndicator('Salvo automaticamente');
+        updateSaveIndicator('Salvo localmente');
       }, 350);
+
+      // Debounce de 1.2s para gravar no Cloud Firestore sem excesso de escritas
+      if (state.cloud.user && CloudSync.db) {
+        state.cloud.status = navigator.onLine ? 'syncing' : 'offline';
+        updateCloudStatusBadges();
+        clearTimeout(cloudSyncTimer);
+        cloudSyncTimer = setTimeout(async () => {
+          const targetWorld = specificWorld || getActiveWorld();
+          if (targetWorld) {
+            await CloudSync.saveWorldToCloud(targetWorld);
+          } else if (state.data.worlds.length > 0) {
+            await CloudSync.saveWorldToCloud(state.data.worlds[0]);
+          }
+          if (CloudSync.pendingRemoteDocs) {
+            const docs = CloudSync.pendingRemoteDocs;
+            CloudSync.pendingRemoteDocs = null;
+            CloudSync.mergeRemoteWorlds(docs);
+          }
+        }, 1200);
+      }
     }
 
     function showToast(message, type = 'info') {
@@ -907,12 +1268,13 @@
     function confirmInsertImage() {
       const fileInput = document.getElementById('rich-img-file');
       const urlInput = document.getElementById('rich-img-url');
-      const insert = (src) => {
+      const insert = async (src) => {
+        const finalSrc = await compressImageDataUrl(src, 900, 0.78);
         restoreSelection(lastFocusedEditorId);
         const editor = document.getElementById(lastFocusedEditorId);
         if (editor) {
           editor.focus();
-          document.execCommand('insertHTML', false, `<img src="${src}" alt="Imagem" style="max-width:100%; border-radius:12px;" /><p><br></p>`);
+          document.execCommand('insertHTML', false, `<img src="${finalSrc}" alt="Imagem" style="max-width:100%; border-radius:12px;" /><p><br></p>`);
           editor.dispatchEvent(new Event('input'));
         }
         closeModal();
@@ -1028,6 +1390,7 @@
               </div>
             </div>
             <div class="flex items-center gap-2">
+              ${renderCloudStatusButton()}
               <button onclick="triggerImportBackup()" class="px-3 py-2 rounded-xl bg-elevated border border-subtle hover:border-gold-400 text-xs font-medium text-primary flex items-center gap-1.5">
                 <i data-lucide="upload" class="w-3.5 h-3.5 text-accent"></i><span class="hidden sm:inline">Importar</span>
               </button>
@@ -1042,6 +1405,16 @@
         </header>
 
         <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-12">
+          ${state.cloud.user && state.cloud.hasLocalPendingUpload ? `
+            <div class="mb-6 p-4 rounded-2xl bg-accent-soft border border-gold-400/40 flex flex-wrap items-center justify-between gap-3 animate-fade">
+              <div class="flex items-center gap-3">
+                <i data-lucide="cloud-upload" class="w-5 h-5 text-accent shrink-0"></i>
+                <p class="text-xs sm:text-sm text-primary">Você possui <strong>${state.cloud.localOnlyWorldIds.length} mundo(s) local(is)</strong> que ainda não foram enviados para a nuvem.</p>
+              </div>
+              <button onclick="CloudSync.syncAllWorldsToCloud(true)" class="px-4 py-2 rounded-xl bg-gold-400 hover:bg-gold-300 text-stone-950 font-semibold text-xs">Enviar mundos locais para a nuvem</button>
+            </div>
+          ` : ''}
+
           <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
             <div>
               <p class="text-xs uppercase tracking-[0.2em] text-accent font-semibold mb-1.5">Seus Universos</p>
@@ -1157,18 +1530,19 @@
 
       if (worldId) {
         const w = state.data.worlds.find(x => x.id === worldId);
-        if (w) { w.name = name; w.genre = genre; w.description = desc; w.coverType = 'gradient'; w.coverValue = grad; }
+        if (w) { w.name = name; w.genre = genre; w.description = desc; w.coverType = 'gradient'; w.coverValue = grad; scheduleSave(w); }
       } else {
-        state.data.worlds.unshift({
-          id: uid('world'), name, genre, description: desc, coverType: 'gradient', coverValue: grad, createdAt: Date.now(),
+        const newWorld = {
+          id: uid('world'), name, genre, description: desc, coverType: 'gradient', coverValue: grad, createdAt: Date.now(), updatedAt: new Date().toISOString(),
           books: [{ id: uid('book'), title: 'Livro I', subtitle: '', chapters: [{ id: uid('chap'), title: 'Capítulo I', content: '', attachments: [] }] }],
           tabs: DEFAULT_TABS_TEMPLATE(),
           entries: [],
           timeline: { eras: [{ id: uid('era'), name: 'Primeira Era', period: 'Início' }], events: [] },
           familyTrees: [{ id: uid('tree'), name: 'Linhagem Principal', description: '', nodes: [] }]
-        });
+        };
+        state.data.worlds.unshift(newWorld);
+        scheduleSave(newWorld);
       }
-      scheduleSave();
       closeModal();
       render();
     }
@@ -1178,6 +1552,7 @@
       if (!w) return;
       openConfirmModal(`Excluir "${w.name}"?`, 'Todos os livros, fichas, linha do tempo e árvores deste mundo serão removidos.', () => {
         state.data.worlds = state.data.worlds.filter(x => x.id !== worldId);
+        CloudSync.deleteWorldFromCloud(worldId);
         scheduleSave();
         render();
       });
@@ -1279,9 +1654,14 @@
               }).join('')}
             </nav>
 
-            <div class="p-3 border-t border-subtle flex items-center justify-between text-[11px] text-secondary">
-              <span id="save-status-text" class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> ${state.saveStatus}</span>
-              <button onclick="exportBackup()" class="hover:text-accent flex items-center gap-1"><i data-lucide="download" class="w-3.5 h-3.5"></i> Backup</button>
+            <div class="p-3 border-t border-subtle space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                ${renderCloudStatusButton()}
+                <button onclick="exportBackup()" title="Exportar Backup JSON" class="p-1.5 rounded-lg hover:bg-elevated text-secondary hover:text-accent"><i data-lucide="download" class="w-4 h-4"></i></button>
+              </div>
+              <div class="flex items-center justify-between text-[11px] text-secondary px-1">
+                <span id="save-status-text" class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> ${state.saveStatus}</span>
+              </div>
             </div>
           </aside>
 
@@ -2390,7 +2770,11 @@
     }
     function confirmEntryImage() {
       const f = document.getElementById('entry-img-file'), u = document.getElementById('entry-img-url');
-      const apply = (src) => { getActiveEntry().image = src; scheduleSave(); closeModal(); render(); };
+      const apply = async (src) => {
+        const compressed = await compressImageDataUrl(src, 900, 0.78);
+        getActiveEntry().image = compressed;
+        scheduleSave(); closeModal(); render();
+      };
       if (f?.files?.[0]) { const r = new FileReader(); r.onload = e => apply(e.target.result); r.readAsDataURL(f.files[0]); }
       else if (u?.value.trim()) apply(u.value.trim());
     }
@@ -2478,7 +2862,160 @@
     }
 
     /* ==========================================================================
-       17. MODAIS E INICIALIZAÇÃO
+       17. MODAIS DE NUVEM (CONFIGURAR FIREBASE, LOGIN / CADASTRO, CONTA)
+       ========================================================================== */
+    function openFirebaseConfigModal() {
+      const current = CloudSync.getActiveConfig() || {};
+      openModal(`
+        <div class="p-6 max-h-[85vh] overflow-y-auto">
+          <h3 class="font-cinzel text-lg font-bold text-accent mb-2 flex items-center gap-2">
+            <i data-lucide="cloud" class="w-5 h-5"></i> Configurar Firebase
+          </h3>
+          <p class="text-xs text-secondary mb-4">Cole as chaves do seu projeto Firebase abaixo para ativar a sincronização em tempo real neste navegador, ou cole diretamente no bloco <code class="text-accent">USER_FIREBASE_CONFIG</code> do arquivo <code class="text-accent">index.html</code> no GitHub Pages.</p>
+          <div class="space-y-2.5">
+            <input id="fb-apiKey" type="text" value="${escapeHtml(current.apiKey || '')}" placeholder="apiKey *" class="w-full bg-app border border-subtle rounded-xl px-3 py-2 text-xs text-primary outline-none focus:border-gold-400" />
+            <input id="fb-authDomain" type="text" value="${escapeHtml(current.authDomain || '')}" placeholder="authDomain *" class="w-full bg-app border border-subtle rounded-xl px-3 py-2 text-xs text-primary outline-none focus:border-gold-400" />
+            <input id="fb-projectId" type="text" value="${escapeHtml(current.projectId || '')}" placeholder="projectId *" class="w-full bg-app border border-subtle rounded-xl px-3 py-2 text-xs text-primary outline-none focus:border-gold-400" />
+            <input id="fb-storageBucket" type="text" value="${escapeHtml(current.storageBucket || '')}" placeholder="storageBucket" class="w-full bg-app border border-subtle rounded-xl px-3 py-2 text-xs text-primary outline-none focus:border-gold-400" />
+            <input id="fb-messagingSenderId" type="text" value="${escapeHtml(current.messagingSenderId || '')}" placeholder="messagingSenderId" class="w-full bg-app border border-subtle rounded-xl px-3 py-2 text-xs text-primary outline-none focus:border-gold-400" />
+            <input id="fb-appId" type="text" value="${escapeHtml(current.appId || '')}" placeholder="appId" class="w-full bg-app border border-subtle rounded-xl px-3 py-2 text-xs text-primary outline-none focus:border-gold-400" />
+          </div>
+          <div class="flex justify-end gap-2 mt-5">
+            <button onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs text-secondary hover:bg-elevated">Cancelar</button>
+            <button onclick="saveFirebaseConfigFromModal()" class="px-5 py-2 rounded-xl text-xs font-semibold bg-gold-400 text-stone-950">Salvar e Conectar</button>
+          </div>
+        </div>
+      `);
+    }
+
+    async function saveFirebaseConfigFromModal() {
+      const cfg = {
+        apiKey: document.getElementById('fb-apiKey').value.trim(),
+        authDomain: document.getElementById('fb-authDomain').value.trim(),
+        projectId: document.getElementById('fb-projectId').value.trim(),
+        storageBucket: document.getElementById('fb-storageBucket').value.trim(),
+        messagingSenderId: document.getElementById('fb-messagingSenderId').value.trim(),
+        appId: document.getElementById('fb-appId').value.trim()
+      };
+      if (!cfg.apiKey || !cfg.projectId) {
+        return showToast('Preencha pelo menos apiKey e projectId.', 'error');
+      }
+      localStorage.setItem('grimorio_firebase_config', JSON.stringify(cfg));
+      closeModal();
+      const ok = await CloudSync.init();
+      if (ok) {
+        showToast('Firebase conectado! Agora faça login ou crie sua conta.');
+        openAuthModal();
+      }
+    }
+
+    function openAuthModal(mode = 'login') {
+      const isSignup = mode === 'signup';
+      openModal(`
+        <div class="p-6">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="font-cinzel text-lg font-bold text-accent flex items-center gap-2">
+              <i data-lucide="shield-check" class="w-5 h-5"></i> ${isSignup ? 'Criar Conta na Nuvem' : 'Entrar na Nuvem'}
+            </h3>
+            <button onclick="closeModal()" class="p-1 text-secondary hover:text-primary"><i data-lucide="x" class="w-4 h-4"></i></button>
+          </div>
+          <div class="space-y-3">
+            <div>
+              <label class="block text-xs text-secondary mb-1">E-mail</label>
+              <input id="auth-email" type="email" placeholder="seu@email.com" class="w-full bg-app border border-subtle rounded-xl px-3.5 py-2.5 text-sm text-primary outline-none focus:border-gold-400" />
+            </div>
+            <div>
+              <label class="block text-xs text-secondary mb-1">Senha</label>
+              <input id="auth-pass" type="password" placeholder="Mínimo 6 caracteres" class="w-full bg-app border border-subtle rounded-xl px-3.5 py-2.5 text-sm text-primary outline-none focus:border-gold-400" />
+            </div>
+            <p id="auth-error-msg" class="text-xs text-red-400 hidden"></p>
+            <button onclick="submitAuth('${mode}')" class="w-full py-2.5 rounded-xl bg-gold-400 hover:bg-gold-300 text-stone-950 font-semibold text-sm transition">
+              ${isSignup ? 'Criar Conta' : 'Entrar'}
+            </button>
+          </div>
+          <div class="mt-4 pt-3 border-t border-subtle flex flex-wrap items-center justify-between gap-2 text-xs text-secondary">
+            ${isSignup
+              ? `<button onclick="openAuthModal('login')" class="text-accent hover:underline">Já tenho conta — Entrar</button>`
+              : `<button onclick="openAuthModal('signup')" class="text-accent hover:underline">Criar nova conta</button>
+                 <button onclick="sendPasswordReset()" class="hover:text-primary">Esqueci minha senha</button>`
+            }
+          </div>
+        </div>
+      `);
+    }
+
+    async function submitAuth(mode) {
+      const email = document.getElementById('auth-email').value.trim();
+      const pass = document.getElementById('auth-pass').value;
+      const errEl = document.getElementById('auth-error-msg');
+      errEl.classList.add('hidden');
+      if (!email || !pass) {
+        errEl.textContent = 'Preencha e-mail e senha.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      try {
+        if (mode === 'signup') {
+          await CloudSync.sdk.createUserWithEmailAndPassword(CloudSync.auth, email, pass);
+          showToast('Conta criada e conectada à nuvem!');
+        } else {
+          await CloudSync.sdk.signInWithEmailAndPassword(CloudSync.auth, email, pass);
+          showToast('Login realizado! Sincronizando mundos...');
+        }
+        closeModal();
+      } catch (err) {
+        errEl.textContent = CloudSync.translateAuthError(err.code);
+        errEl.classList.remove('hidden');
+      }
+    }
+
+    async function sendPasswordReset() {
+      const email = document.getElementById('auth-email').value.trim();
+      if (!email) return showToast('Digite seu e-mail no campo acima primeiro.', 'error');
+      try {
+        await CloudSync.sdk.sendPasswordResetEmail(CloudSync.auth, email);
+        showToast('E-mail de recuperação enviado! Verifique sua caixa de entrada.');
+      } catch (err) {
+        showToast(CloudSync.translateAuthError(err.code), 'error');
+      }
+    }
+
+    function openAccountModal() {
+      const u = state.cloud.user;
+      if (!u) return openAuthModal();
+      openModal(`
+        <div class="p-6">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="font-cinzel text-lg font-bold text-accent flex items-center gap-2"><i data-lucide="cloud-check" class="w-5 h-5"></i> Conta na Nuvem</h3>
+            <button onclick="closeModal()" class="p-1 text-secondary"><i data-lucide="x" class="w-4 h-4"></i></button>
+          </div>
+          <div class="p-3.5 rounded-xl bg-app border border-subtle mb-4 text-xs space-y-1">
+            <p class="text-secondary">Conectado como:</p>
+            <p class="font-semibold text-primary text-sm">${escapeHtml(u.email)}</p>
+            ${state.cloud.lastSyncAt ? `<p class="text-secondary">Última sincronização: ${state.cloud.lastSyncAt}</p>` : ''}
+          </div>
+          <div class="space-y-2">
+            <button onclick="closeModal(); CloudSync.syncAllWorldsToCloud(false);" class="w-full py-2.5 rounded-xl bg-gold-400 hover:bg-gold-300 text-stone-950 font-semibold text-xs flex items-center justify-center gap-2">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Sincronizar Agora
+            </button>
+            <button onclick="logoutCloud()" class="w-full py-2.5 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 font-medium text-xs flex items-center justify-center gap-2">
+              <i data-lucide="log-out" class="w-3.5 h-3.5"></i> Sair da Conta
+            </button>
+          </div>
+        </div>
+      `);
+    }
+
+    async function logoutCloud() {
+      try {
+        await CloudSync.sdk.signOut(CloudSync.auth);
+        closeModal();
+        showToast('Você saiu da conta na nuvem.');
+      } catch (e) {}
+    }
+
+    /* ==========================================================================
+       18. MODAIS BASE E INICIALIZAÇÃO
        ========================================================================== */
     function openModal(html) {
       const root = document.getElementById('modal-root');
@@ -2519,6 +3056,8 @@
       }
       applyTheme();
       render();
+      await CloudSync.init();
+      updateCloudStatusBadges();
     }
 
     window.addEventListener('DOMContentLoaded', initApp);
