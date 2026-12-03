@@ -766,6 +766,8 @@
           updateCloudStatusBadges();
           return;
         }
+
+        this.mergeRemoteWorlds(remoteWorlds);
       },
 
      async mergeRemoteWorlds(remoteWorlds) {
@@ -796,8 +798,6 @@
         state.data.worlds = Array.from(mergedMap.values()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
         await StorageDB.save(state.data);
         render();
-      },
-
       },
 
       async saveWorldToCloud(world) {
