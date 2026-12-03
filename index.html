@@ -731,8 +731,6 @@
         this.stopRealtimeListener();
         const colRef = this.sdk.collection(this.db, 'users', uid, 'worlds');
         this.unsubWorlds = this.sdk.onSnapshot(colRef, (snapshot) => {
-          const remoteWorlds = [];
-        this.unsubWorlds = this.sdk.onSnapshot(colRef, (snapshot) => {
           if (snapshot.metadata.hasPendingWrites) return;
           const remoteWorlds = [];
           snapshot.forEach(docSnap => {
@@ -768,8 +766,6 @@
           updateCloudStatusBadges();
           return;
         }
-
-        this.mergeRemoteWorlds(remoteWorlds);
       },
 
      async mergeRemoteWorlds(remoteWorlds) {
@@ -802,12 +798,6 @@
         render();
       },
 
-        state.data.worlds = Array.from(mergedMap.values()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-        await StorageDB.save(state.data);
-        state.cloud.status = navigator.onLine ? 'synced' : 'offline';
-        state.cloud.lastSyncAt = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-        updateCloudStatusBadges();
-        render();
       },
 
       async saveWorldToCloud(world) {
