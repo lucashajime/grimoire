@@ -732,6 +732,9 @@
         const colRef = this.sdk.collection(this.db, 'users', uid, 'worlds');
         this.unsubWorlds = this.sdk.onSnapshot(colRef, (snapshot) => {
           const remoteWorlds = [];
+        this.unsubWorlds = this.sdk.onSnapshot(colRef, (snapshot) => {
+          if (snapshot.metadata.hasPendingWrites) return;
+          const remoteWorlds = [];
           snapshot.forEach(docSnap => {
             const d = docSnap.data();
             if (d && d.id) remoteWorlds.push(d);
@@ -769,21 +772,35 @@
         this.mergeRemoteWorlds(remoteWorlds);
       },
 
-      async mergeRemoteWorlds(remoteWorlds) {
+     async mergeRemoteWorlds(remoteWorlds) {
         if (!state.data) return;
         const mergedMap = new Map();
-        // Mantém mundos locais que ainda não subiram
         (state.data.worlds || []).forEach(w => mergedMap.set(w.id, w));
-        // Aplica mundos da nuvem se forem mais recentes ou novos
+
+        let hasRemoteChanges = false;
         remoteWorlds.forEach(rw => {
           const lw = mergedMap.get(rw.id);
           const rTime = rw.updatedAt ? Date.parse(rw.updatedAt) : 0;
           const lTime = lw?.updatedAt ? Date.parse(lw.updatedAt) : 0;
-          if (!lw || rTime >= lTime) {
+          // Só aplica se for um mundo novo ou estritamente mais recente (>)
+          if (!lw || rTime > lTime) {
             ensureWorldStructures(rw);
             mergedMap.set(rw.id, rw);
+            hasRemoteChanges = true;
           }
         });
+
+        state.cloud.status = navigator.onLine ? 'synced' : 'offline';
+        state.cloud.lastSyncAt = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        updateCloudStatusBadges();
+
+        // Se nada mudou em relação ao que você já tem na tela, não recarrega o HTML
+        if (!hasRemoteChanges) return;
+
+        state.data.worlds = Array.from(mergedMap.values()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        await StorageDB.save(state.data);
+        render();
+      },
 
         state.data.worlds = Array.from(mergedMap.values()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
         await StorageDB.save(state.data);
