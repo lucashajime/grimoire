@@ -234,8 +234,7 @@
     const DEFAULT_TABS_TEMPLATE = () => [
       { id: 'tab-wb', name: 'Worldbuilding', icon: 'globe', isDefault: true, type: 'wiki', suggestedFields: ['Categoria', 'Era', 'Importância', 'Localização'] },
       { id: 'tab-map', name: 'Mapa', icon: 'map', isDefault: true, type: 'map', suggestedFields: ['Continente', 'Clima', 'Capital', 'População', 'Reino/Domínio'] },
-      { id: 'tab-chars', name: 'Personagens', icon: 'users', isDefault: true, type: 'wiki', suggestedFields: ['Afiliação', 'Raça', 'Idade', 'Altura', 'Cor de Cabelo', 'Status'] },
-      { id: 'tab-events', name: 'Eventos Importantes', icon: 'scroll-text', isDefault: true, type: 'wiki', suggestedFields: ['Data / Era', 'Local', 'Envolvidos', 'Consequência'] },
+      { id: 'tab-chars', name: 'Personagens', icon: 'users', isDefault: true, type: 'wiki', suggestedFields: ['Pseudônimos', 'Afiliação', 'Raça', 'Gênero', 'Idade', 'Altura', 'Cor da pele / cabelo / pelos', 'Cor dos olhos', 'Personalidade', 'Singularidade', 'Status'] },      { id: 'tab-events', name: 'Eventos Importantes', icon: 'scroll-text', isDefault: true, type: 'wiki', suggestedFields: ['Data / Era', 'Local', 'Envolvidos', 'Consequência'] },
       { id: 'tab-families', name: 'Maiores Famílias', icon: 'crown', isDefault: true, type: 'wiki', suggestedFields: ['Lema', 'Sede', 'Líder Atual', 'Brasão', 'Alianças'] },
       { id: 'tab-races', name: 'Raças', icon: 'sparkles', isDefault: true, type: 'wiki', suggestedFields: ['Terra Natal', 'Expectativa de Vida', 'Afinidade Mágica', 'Idioma'] },
       { id: 'tab-religions', name: 'Religiões', icon: 'flame', isDefault: true, type: 'wiki', suggestedFields: ['Divindade(s)', 'Símbolo Sagrado', 'Sede', 'Doutrina Central'] },
@@ -982,7 +981,10 @@
       const charTabId = getCharactersTabId(world);
       return world.entries.filter(e => e.tabId === charTabId);
     }
-
+    function getWorldRaces(world) {
+      const raceTab = world.tabs.find(x => x.id === 'tab-races' || x.name.toLowerCase().includes('raça'));
+      return raceTab ? world.entries.filter(e => e.tabId === raceTab.id) : [];
+    }
     function updateSaveIndicator(text) {
       state.saveStatus = text;
       const el = document.getElementById('save-status-text');
@@ -2640,23 +2642,42 @@
       `;
     }
 
+    const DEFAULT_CHARACTER_FIELDS = [
+      'Pseudônimos',
+      'Afiliação',
+      'Raça',
+      'Gênero',
+      'Idade',
+      'Altura',
+      'Cor da pele / cabelo / pelos',
+      'Cor dos olhos',
+      'Personalidade',
+      'Singularidade',
+      'Status'
+];
+
     function createNewEntry(tabId) {
       const world = getActiveWorld();
       const tab = world.tabs.find(t => t.id === tabId);
+      const isCharTab = tab && (tab.id === 'tab-chars' || tab.name.toLowerCase().includes('personage'));
+      const fields = isCharTab ? DEFAULT_CHARACTER_FIELDS : (tab?.suggestedFields || ['Tipo', 'Status']);
+    
       const entry = {
         id: uid('entry'), tabId, title: `Novo registro de ${tab?.name || 'Wiki'}`, subtitle: '', tags: '', image: '', imageCaption: '', content: '', secrets: '',
-        infobox: (tab?.suggestedFields || ['Tipo', 'Status']).map(l => ({ id: uid('f'), label: l, value: '' })),
+        infobox: fields.map(l => ({ id: uid('f'), label: l, value: '' })),
         attachments: [], mapPins: []
       };
       world.entries.unshift(entry);
       state.activeEntryId = entry.id; state.secretsRevealed = false;
       scheduleSave(); render();
-    }
+}
+    
     function openEntry(id) { state.activeEntryId = id; state.secretsRevealed = false; state.mapPinMode = false; render(); }
 
     function renderWikiArticle(world, tab, entry) {
       if (!entry) return '';
       const isMapTab = tab.type === 'map' || tab.icon === 'map' || tab.name.toLowerCase().includes('mapa');
+      const isRaceTab = tab.id === 'tab-races' || tab.name.toLowerCase().includes('raça');
       return `
         <div class="max-w-7xl mx-auto p-4 sm:p-8 animate-fade">
           <div class="flex items-center justify-between mb-6">
@@ -2681,7 +2702,8 @@
                   class="rich-editor font-lora text-base text-primary min-h-[280px]">${entry.content || ''}</div>
                 ${renderAttachmentsSection(entry.attachments || [], 'entry')}
               </div>
-
+              ${isRaceTab ? renderRaceCharactersSection(world, entry) : ''}
+              
               <!-- Sub-aba Ocultável: Segredos -->
               <div class="bg-surface border border-gold-400/35 rounded-2xl overflow-hidden shadow-md">
                 <div class="p-4 sm:px-6 bg-accent-soft flex flex-wrap items-center justify-between gap-3">
@@ -2729,13 +2751,23 @@
                   <span class="text-[11px] font-semibold uppercase text-accent">Infobox</span>
                   <button onclick="addInfoboxField()" class="text-xs text-accent hover:underline">+ Campo</button>
                 </div>
-                ${(entry.infobox || []).map(f => `
-                  <div class="flex items-center gap-1.5 bg-app/60 border border-subtle rounded-xl p-2">
+                <datalist id="races-datalist">
+                  ${getWorldRaces(world).map(r => `<option value="${escapeHtml(r.title)}"></option>`).join('')}
+                </datalist>
+                ${(entry.infobox || []).map((f, idx, arr) => {
+                  const isRaceField = (f.label || '').trim().toLowerCase() === 'raça';
+                  return `
+                  <div class="flex items-center gap-1 bg-app/60 border border-subtle rounded-xl p-2">
+                    <div class="flex flex-col shrink-0 -my-1">
+                      <button type="button" onclick="moveInfoboxField(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} title="Subir campo" class="text-secondary hover:text-accent disabled:opacity-20"><i data-lucide="chevron-up" class="w-3 h-3"></i></button>
+                      <button type="button" onclick="moveInfoboxField(${idx}, 1)" ${idx === arr.length - 1 ? 'disabled' : ''} title="Descer campo" class="text-secondary hover:text-accent disabled:opacity-20"><i data-lucide="chevron-down" class="w-3 h-3"></i></button>
+                    </div>
                     <input type="text" value="${escapeHtml(f.label)}" oninput="updateInfoboxField('${f.id}', 'label', this.value)" class="w-2/5 bg-transparent text-xs font-semibold text-accent outline-none" />
-                    <input type="text" value="${escapeHtml(f.value)}" oninput="updateInfoboxField('${f.id}', 'value', this.value)" class="w-3/5 bg-transparent text-xs text-primary outline-none border-l border-subtle pl-2" />
-                    <button onclick="removeInfoboxField('${f.id}')" class="text-secondary hover:text-red-400"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+                    <input type="text" value="${escapeHtml(f.value)}" ${isRaceField ? 'list="races-datalist"' : ''} oninput="updateInfoboxField('${f.id}', 'value', this.value)" class="w-3/5 bg-transparent text-xs text-primary outline-none border-l border-subtle pl-2" />
+                    <button type="button" onclick="removeInfoboxField('${f.id}')" title="Remover campo" class="text-secondary hover:text-red-400 shrink-0"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
                   </div>
-                `).join('')}
+                `;
+                }).join('')}
               </div>
             </aside>
           </div>
@@ -2743,10 +2775,160 @@
       `;
     }
 
+    function renderRaceCharactersSection(world, raceEntry) {
+      const raceName = (raceEntry.title || '').trim().toLowerCase();
+      const chars = getWorldCharacters(world).filter(c => {
+        if (!raceName) return false;
+        const raceField = (c.infobox || []).find(f => (f.label || '').trim().toLowerCase() === 'raça');
+        if (!raceField || !raceField.value) return false;
+        return raceField.value.toLowerCase().includes(raceName);
+      });
+
+      return `
+        <div class="bg-surface border border-subtle rounded-2xl p-5 sm:p-6">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <h3 class="font-cinzel text-base font-bold text-accent flex items-center gap-2">
+              <i data-lucide="users" class="w-4 h-4"></i> Personagens desta Raça (${chars.length})
+            </h3>
+            <button type="button" onclick="openLinkCharToRaceModal('${raceEntry.id}')"
+              class="px-3 py-1.5 rounded-xl bg-accent-soft hover:bg-gold-400 hover:text-stone-950 text-accent text-xs font-semibold flex items-center gap-1.5 transition">
+              <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> Vincular Personagens
+            </button>
+          </div>
+          ${chars.length === 0 ? `
+            <p class="text-xs text-secondary italic">
+              Nenhum personagem vinculado ainda. Clique em <strong>Vincular Personagens</strong> ou preencha o campo <strong>Raça</strong> na ficha do personagem com <strong>${escapeHtml(raceEntry.title)}</strong>.
+            </p>
+          ` : `
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              ${chars.map(c => `
+                <div class="flex items-center gap-2 p-3 rounded-xl bg-app border border-subtle hover:border-gold-400 transition">
+                  <button type="button" onclick="jumpToEntry('${c.tabId}', '${c.id}')" class="flex items-center gap-3 min-w-0 flex-1 text-left">
+                    <img src="${c.image || makeSvgAvatar((c.title || '?').slice(0, 2).toUpperCase(), '#222', '#444')}"
+                      class="w-11 h-11 rounded-lg object-cover border border-subtle shrink-0" />
+                    <div class="min-w-0 flex-1">
+                      <p class="font-cinzel text-sm font-bold text-primary truncate">${escapeHtml(c.title)}</p>
+                      <p class="text-[11px] text-secondary truncate">${escapeHtml(c.subtitle || 'Personagem')}</p>
+                    </div>
+                  </button>
+                  <button type="button" onclick="unlinkCharFromRace('${c.id}', '${raceEntry.id}')" title="Desvincular desta raça"
+                    class="p-1.5 rounded-lg text-secondary hover:text-red-400 hover:bg-red-500/10 shrink-0">
+                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+              `).join('')}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function openLinkCharToRaceModal(raceEntryId) {
+      const world = getActiveWorld();
+      const raceEntry = world.entries.find(e => e.id === raceEntryId);
+      if (!raceEntry) return;
+      const raceName = (raceEntry.title || '').trim();
+      const raceNameLower = raceName.toLowerCase();
+      const chars = getWorldCharacters(world);
+
+      openModal(`
+        <div class="p-6 max-h-[85vh] overflow-y-auto">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="font-cinzel text-lg font-bold text-accent">Vincular a "${escapeHtml(raceName)}"</h3>
+            <button type="button" onclick="closeModal()" class="p-1 text-secondary hover:text-primary"><i data-lucide="x" class="w-4 h-4"></i></button>
+          </div>
+          <p class="text-xs text-secondary mb-3">Marque os personagens que pertencem a esta raça. O campo <strong>Raça</strong> na Infobox de cada um será atualizado.</p>
+          <input type="text" oninput="filterRaceCharPicker(this.value)" placeholder="Pesquisar personagem..."
+            class="w-full bg-app border border-subtle rounded-xl px-3 py-2 text-xs text-primary outline-none focus:border-gold-400 mb-3" />
+          <div class="max-h-60 overflow-y-auto space-y-1.5 bg-app border border-subtle rounded-xl p-2">
+            ${chars.length === 0 ? `<p class="text-xs text-secondary p-2">Nenhum personagem criado na aba Personagens ainda.</p>` : chars.map(c => {
+              const raceField = (c.infobox || []).find(f => (f.label || '').trim().toLowerCase() === 'raça');
+              const currentRace = (raceField?.value || '').trim();
+              const isLinked = raceNameLower && currentRace.toLowerCase().includes(raceNameLower);
+              return `
+                <label data-char-name="${escapeHtml((c.title || '').toLowerCase())}"
+                  class="race-char-item flex items-center gap-2.5 p-2 rounded-xl hover:bg-elevated cursor-pointer transition">
+                  <input type="checkbox" class="race-char-cb accent-amber-500" value="${c.id}" ${isLinked ? 'checked' : ''} />
+                  <img src="${c.image || makeSvgAvatar((c.title || '?').slice(0, 2).toUpperCase(), '#222', '#444')}"
+                    class="w-8 h-8 rounded-lg object-cover border border-subtle shrink-0" />
+                  <div class="min-w-0 flex-1">
+                    <p class="text-xs font-semibold text-primary truncate">${escapeHtml(c.title)}</p>
+                    <p class="text-[11px] text-secondary truncate">${currentRace ? `Raça atual: ${escapeHtml(currentRace)}` : 'Sem raça definida'}</p>
+                  </div>
+                </label>
+              `;
+            }).join('')}
+          </div>
+          <div class="flex justify-end gap-2 mt-5">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs text-secondary hover:bg-elevated">Cancelar</button>
+            <button type="button" onclick="saveRaceCharacterLinks('${raceEntry.id}')" class="px-5 py-2 rounded-xl text-xs font-semibold bg-gold-400 text-stone-950">Salvar Vínculos</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function filterRaceCharPicker(q) {
+      const term = q.trim().toLowerCase();
+      document.querySelectorAll('.race-char-item').forEach(el => {
+        el.style.display = el.dataset.charName.includes(term) ? 'flex' : 'none';
+      });
+    }
+
+    function saveRaceCharacterLinks(raceEntryId) {
+      const world = getActiveWorld();
+      const raceEntry = world.entries.find(e => e.id === raceEntryId);
+      if (!raceEntry) return;
+      const raceName = (raceEntry.title || '').trim();
+      const raceNameLower = raceName.toLowerCase();
+      const checkedIds = new Set(Array.from(document.querySelectorAll('.race-char-cb:checked')).map(cb => cb.value));
+
+      getWorldCharacters(world).forEach(c => {
+        c.infobox = c.infobox || [];
+        let raceField = c.infobox.find(f => (f.label || '').trim().toLowerCase() === 'raça');
+        const wasLinked = raceField && (raceField.value || '').toLowerCase().includes(raceNameLower);
+
+        if (checkedIds.has(c.id)) {
+          if (raceField) {
+            if (!wasLinked) raceField.value = raceName;
+          } else {
+            c.infobox.push({ id: uid('f'), label: 'Raça', value: raceName });
+          }
+        } else if (wasLinked && raceField) {
+          raceField.value = '';
+        }
+      });
+
+      scheduleSave();
+      closeModal();
+      render();
+      showToast('Vínculos de raça atualizados!');
+    }
+
+    function unlinkCharFromRace(charId, raceEntryId) {
+      const world = getActiveWorld();
+      const char = world.entries.find(e => e.id === charId);
+      const raceEntry = world.entries.find(e => e.id === raceEntryId);
+      if (!char || !raceEntry) return;
+      const raceField = (char.infobox || []).find(f => (f.label || '').trim().toLowerCase() === 'raça');
+      if (raceField) raceField.value = '';
+      scheduleSave();
+      render();
+      showToast(`"${char.title}" desvinculado de "${raceEntry.title}".`);
+    }
+
     function updateEntryField(f, v) { const e = getActiveEntry(); if (e) { e[f] = v; scheduleSave(); } }
     function addInfoboxField() { const e = getActiveEntry(); if (e) { e.infobox.push({ id: uid('f'), label: 'Campo', value: '' }); scheduleSave(); render(); } }
     function updateInfoboxField(id, k, v) { const f = getActiveEntry()?.infobox?.find(x => x.id === id); if (f) { f[k] = v; scheduleSave(); } }
     function removeInfoboxField(id) { const e = getActiveEntry(); if (e) { e.infobox = e.infobox.filter(x => x.id !== id); scheduleSave(); render(); } }
+    function moveInfoboxField(index, dir) {
+      const e = getActiveEntry();
+      if (!e || !Array.isArray(e.infobox)) return;
+      const target = index + dir;
+      if (target < 0 || target >= e.infobox.length) return;
+      [e.infobox[index], e.infobox[target]] = [e.infobox[target], e.infobox[index]];
+      scheduleSave();
+      render();
+    }
     function confirmDeleteEntry(id) {
       openConfirmModal('Excluir registro?', 'Esta ação não pode ser desfeita.', () => {
         const w = getActiveWorld();
