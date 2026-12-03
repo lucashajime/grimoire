@@ -1,0 +1,2527 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Grimório — Estúdio de Worldbuilding</title>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Dancing+Script:wght@500;700&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Lora:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            cinzel: ['"Cinzel"', 'serif'],
+            lora: ['"Lora"', 'serif'],
+            inter: ['"Inter"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+            script: ['"Dancing Script"', 'cursive'],
+          },
+          colors: {
+            gold: {
+              300: '#ebd282',
+              400: '#d4af37',
+              500: '#b89225',
+              600: '#947318',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Lucide Icons via CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    :root {
+      --bg-app: #f4efe6;
+      --bg-surface: #fbf8f2;
+      --bg-elevated: #eee6d8;
+      --bg-paper: #fffdf8;
+      --border-subtle: #dcd0bc;
+      --text-primary: #2b231b;
+      --text-secondary: #685b4c;
+      --accent: #a67c1e;
+      --accent-soft: rgba(166, 124, 30, 0.14);
+      --paper-shadow: 0 12px 36px -8px rgba(58, 42, 22, 0.14), 0 0 0 1px rgba(166, 124, 30, 0.16);
+    }
+
+    html.dark {
+      --bg-app: #0f0d0b;
+      --bg-surface: #171411;
+      --bg-elevated: #211c17;
+      --bg-paper: #1b1814;
+      --border-subtle: #312922;
+      --text-primary: #ede6d8;
+      --text-secondary: #a49888;
+      --accent: #d4af37;
+      --accent-soft: rgba(212, 175, 55, 0.14);
+      --paper-shadow: 0 18px 45px -10px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(212, 175, 55, 0.14);
+    }
+
+    body {
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      font-family: 'Inter', sans-serif;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    .bg-app { background-color: var(--bg-app); }
+    .bg-surface { background-color: var(--bg-surface); }
+    .bg-elevated { background-color: var(--bg-elevated); }
+    .bg-paper {
+      background-color: var(--bg-paper);
+      box-shadow: var(--paper-shadow);
+    }
+    .border-subtle { border-color: var(--border-subtle); }
+    .text-primary { color: var(--text-primary); }
+    .text-secondary { color: var(--text-secondary); }
+    .text-accent { color: var(--accent); }
+    .bg-accent-soft { background-color: var(--accent-soft); }
+
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(164, 152, 136, 0.3);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(212, 175, 55, 0.5); }
+
+    .rich-editor {
+      outline: none;
+      line-height: 1.8;
+      word-wrap: break-word;
+    }
+    .rich-editor:empty:before {
+      content: attr(data-placeholder);
+      color: var(--text-secondary);
+      opacity: 0.65;
+      pointer-events: none;
+      font-style: italic;
+    }
+    .rich-editor blockquote {
+      border-left: 3px solid var(--accent);
+      padding: 0.5rem 1rem;
+      margin: 1rem 0;
+      background: var(--accent-soft);
+      border-radius: 0 0.5rem 0.5rem 0;
+      font-style: italic;
+    }
+    .rich-editor ul { list-style-type: disc; padding-left: 1.75rem; margin: 0.75rem 0; }
+    .rich-editor ol { list-style-type: decimal; padding-left: 1.75rem; margin: 0.75rem 0; }
+    .rich-editor img {
+      max-width: 100%;
+      height: auto;
+      border-radius: 0.75rem;
+      margin: 1rem auto;
+      display: block;
+      border: 1px solid var(--border-subtle);
+    }
+    .rich-editor p { margin-bottom: 0.75rem; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade { animation: fadeIn 0.2s ease-out forwards; }
+
+    .map-pin {
+      transform: translate(-50%, -100%);
+      transition: transform 0.15s ease;
+    }
+    .map-pin:hover {
+      transform: translate(-50%, -108%) scale(1.12);
+      z-index: 30;
+    }
+
+    /* Fundo pontilhado para o canvas da Árvore Genealógica */
+    .tree-canvas-bg {
+      background-image: radial-gradient(rgba(212, 175, 55, 0.16) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-amber-500/30">
+
+  <div id="app" class="min-h-screen flex flex-col"></div>
+  <div id="modal-root"></div>
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    /* ==========================================================================
+       1. CONSTANTES, PALETAS, ÍCONES E AVATARES SVG
+       ========================================================================== */
+    const AVAILABLE_ICONS = [
+      'globe', 'map', 'users', 'scroll-text', 'crown', 'sparkles', 'flame', 'sword',
+      'shield', 'book-open', 'castle', 'compass', 'feather', 'gem', 'skull', 'moon',
+      'sun', 'mountain', 'trees', 'landmark', 'key', 'hourglass', 'wand-2', 'eye',
+      'flask-conical', 'anchor', 'flag', 'star'
+    ];
+
+    const TEXT_COLOR_SWATCHES = [
+      { name: 'Ouro', hex: '#d4af37' },
+      { name: 'Carmesim', hex: '#dc2626' },
+      { name: 'Esmeralda', hex: '#10b981' },
+      { name: 'Safira', hex: '#3b82f6' },
+      { name: 'Ametista', hex: '#a855f7' },
+      { name: 'Branco', hex: '#f8fafc' },
+      { name: 'Cinza', hex: '#9ca3af' },
+      { name: 'Preto', hex: '#111827' }
+    ];
+
+    const HIGHLIGHT_SWATCHES = [
+      { name: 'Sem Destaque', hex: 'transparent' },
+      { name: 'Ouro Antigo', hex: '#5c4814' },
+      { name: 'Rubi Escuro', hex: '#5e1a24' },
+      { name: 'Floresta', hex: '#14452f' },
+      { name: 'Oceano', hex: '#17375e' },
+      { name: 'Púrpura', hex: '#3f1d5e' },
+      { name: 'Âmbar Claro', hex: '#fef08a' },
+      { name: 'Rosa Suave', hex: '#fecdd3' }
+    ];
+
+    const TIMELINE_COLORS = [
+      { name: 'Ouro', hex: '#d4af37' },
+      { name: 'Carmesim', hex: '#ef4444' },
+      { name: 'Esmeralda', hex: '#10b981' },
+      { name: 'Safira', hex: '#3b82f6' },
+      { name: 'Ametista', hex: '#a855f7' },
+      { name: 'Âmbar', hex: '#f59e0b' }
+    ];
+
+    const COVER_GRADIENTS = [
+      { id: 'obsidian', name: 'Obsidiana & Ouro', css: 'linear-gradient(135deg, #1c1613 0%, #3d2c1e 50%, #7c5c22 100%)' },
+      { id: 'crimson', name: 'Sangue Real', css: 'linear-gradient(135deg, #1a0f12 0%, #4d1924 55%, #8c3b2b 100%)' },
+      { id: 'emerald', name: 'Floresta Ancestral', css: 'linear-gradient(135deg, #0d1c17 0%, #1d4034 55%, #4a6b4e 100%)' },
+      { id: 'astral', name: 'Noite Astral', css: 'linear-gradient(135deg, #0f1322 0%, #242f54 55%, #5c4b8a 100%)' },
+      { id: 'parchment', name: 'Areias do Tempo', css: 'linear-gradient(135deg, #3b2d1f 0%, #7a5c3c 55%, #b8945e 100%)' },
+      { id: 'frost', name: 'Norte Glacial', css: 'linear-gradient(135deg, #111b24 0%, #254054 55%, #5b8299 100%)' }
+    ];
+
+    function makeSvgAvatar(initials, bg1, bg2, accent = '#d4af37') {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${bg1}"/><stop offset="100%" stop-color="${bg2}"/></linearGradient></defs><rect width="240" height="240" fill="url(#g)"/><circle cx="120" cy="120" r="96" fill="none" stroke="${accent}" stroke-width="2" opacity="0.45"/><circle cx="120" cy="120" r="86" fill="none" stroke="${accent}" stroke-width="1" stroke-dasharray="4 4" opacity="0.3"/><text x="120" y="138" text-anchor="middle" font-family="Georgia, serif" font-size="68" font-weight="bold" fill="${accent}">${initials}</text></svg>`;
+      return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
+    }
+
+    const DEFAULT_TABS_TEMPLATE = () => [
+      { id: 'tab-wb', name: 'Worldbuilding', icon: 'globe', isDefault: true, type: 'wiki', suggestedFields: ['Categoria', 'Era', 'Importância', 'Localização'] },
+      { id: 'tab-map', name: 'Mapa', icon: 'map', isDefault: true, type: 'map', suggestedFields: ['Continente', 'Clima', 'Capital', 'População', 'Reino/Domínio'] },
+      { id: 'tab-chars', name: 'Personagens', icon: 'users', isDefault: true, type: 'wiki', suggestedFields: ['Afiliação', 'Raça', 'Idade', 'Altura', 'Cor de Cabelo', 'Status'] },
+      { id: 'tab-events', name: 'Eventos Importantes', icon: 'scroll-text', isDefault: true, type: 'wiki', suggestedFields: ['Data / Era', 'Local', 'Envolvidos', 'Consequência'] },
+      { id: 'tab-families', name: 'Maiores Famílias', icon: 'crown', isDefault: true, type: 'wiki', suggestedFields: ['Lema', 'Sede', 'Líder Atual', 'Brasão', 'Alianças'] },
+      { id: 'tab-races', name: 'Raças', icon: 'sparkles', isDefault: true, type: 'wiki', suggestedFields: ['Terra Natal', 'Expectativa de Vida', 'Afinidade Mágica', 'Idioma'] },
+      { id: 'tab-religions', name: 'Religiões', icon: 'flame', isDefault: true, type: 'wiki', suggestedFields: ['Divindade(s)', 'Símbolo Sagrado', 'Sede', 'Doutrina Central'] },
+      { id: 'tab-weapons', name: 'Armas Lendárias', icon: 'sword', isDefault: true, type: 'wiki', suggestedFields: ['Portador', 'Material', 'Origem', 'Poder / Encantamento'] }
+    ];
+
+    /* ==========================================================================
+       2. BANCO DE DADOS (INDEXEDDB + FALLBACK LOCALSTORAGE)
+       ========================================================================== */
+    const StorageDB = {
+      dbName: 'GrimorioWorldbuildingDB_v2',
+      storeName: 'appState',
+      db: null,
+
+      async init() {
+        return new Promise((resolve) => {
+          if (!window.indexedDB) return resolve(false);
+          try {
+            const req = indexedDB.open(this.dbName, 1);
+            req.onupgradeneeded = (e) => {
+              const db = e.target.result;
+              if (!db.objectStoreNames.contains(this.storeName)) {
+                db.createObjectStore(this.storeName);
+              }
+            };
+            req.onsuccess = (e) => { this.db = e.target.result; resolve(true); };
+            req.onerror = () => resolve(false);
+          } catch (err) { resolve(false); }
+        });
+      },
+
+      async load() {
+        if (this.db) {
+          try {
+            return await new Promise((resolve, reject) => {
+              const tx = this.db.transaction(this.storeName, 'readonly');
+              const req = tx.objectStore(this.storeName).get('mainData');
+              req.onsuccess = () => resolve(req.result || null);
+              req.onerror = () => reject(req.error);
+            });
+          } catch (e) {}
+        }
+        try {
+          const raw = localStorage.getItem('grimorio_mainData_v2');
+          return raw ? JSON.parse(raw) : null;
+        } catch (e) { return null; }
+      },
+
+      async save(data) {
+        if (this.db) {
+          try {
+            await new Promise((resolve, reject) => {
+              const tx = this.db.transaction(this.storeName, 'readwrite');
+              const req = tx.objectStore(this.storeName).put(data, 'mainData');
+              req.onsuccess = () => resolve(true);
+              req.onerror = () => reject(req.error);
+            });
+            return true;
+          } catch (e) {}
+        }
+        try {
+          localStorage.setItem('grimorio_mainData_v2', JSON.stringify(data));
+          return true;
+        } catch (e) { return false; }
+      }
+    };
+
+    function uid(prefix = 'id') {
+      return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+    }
+
+    /* ==========================================================================
+       3. DADOS INICIAIS DE EXEMPLO ("CRÔNICAS DE AETHELGARD")
+       ========================================================================== */
+    function createSampleData() {
+      return {
+        theme: 'dark',
+        worlds: [
+          {
+            id: 'world-aethelgard',
+            name: 'Crônicas de Aethelgard',
+            genre: 'Alta Fantasia • Sombria',
+            description: 'Um continente partido após a Queda do Sol de Bronze, onde casas nobres disputam relíquias antigas enquanto a névoa cinzenta avança pelo norte.',
+            coverType: 'gradient',
+            coverValue: COVER_GRADIENTS[0].css,
+            createdAt: Date.now(),
+            books: [
+              {
+                id: 'book-1',
+                title: 'Livro I: A Coroa de Cinzas',
+                subtitle: 'O despertar do Trono Partido',
+                chapters: [
+                  {
+                    id: 'chap-1',
+                    title: 'Prólogo — O Sino que não Badalou',
+                    content: `<p>Na noite em que o <span style="color: #d4af37;"><strong>Sol de Bronze</strong></span> se apagou sobre as torres de Valenrath, o grande sino da catedral permaneceu em silêncio. Os velhos cronistas diziam que o metal só recusava sua voz quando um juramento de sangue era quebrado dentro das muralhas.</p><blockquote>"Nem toda coroa é feita de ouro; algumas são forjadas com o que sobrou das cinzas."</blockquote><p>Lyra observava a chuva fina cair sobre o pátio de pedra. Em sua mão direita, o selo da Casa Valen ainda queimava com um calor inexplicável — sinal de que o norte finalmente havia se movido.</p>`,
+                    attachments: []
+                  },
+                  {
+                    id: 'chap-2',
+                    title: 'Capítulo I — A Estrada de Sal',
+                    content: `<p>Três dias de cavalgada separavam o Forte de Cinza da fronteira dos pântanos. Kaelen mantinha a lâmina envolta em panos escuros, evitando que o brilho pálido de <em>Alvorada Quebrada</em> atraísse os olhares dos batedores imperiais.</p>`,
+                    attachments: []
+                  }
+                ]
+              },
+              {
+                id: 'book-2',
+                title: 'Livro II: Sombras do Norte',
+                subtitle: 'Além da Muralha de Geada',
+                chapters: [
+                  {
+                    id: 'chap-2-1',
+                    title: 'Capítulo I — O Conselho das Brumas',
+                    content: `<p>Mesmo antes do fim da guerra no sul, os senhores das terras geladas já se reuniam sob o céu sem estrelas. O inverno deste século não trazia apenas neve, mas memórias antigas que deveriam permanecer enterradas.</p>`,
+                    attachments: []
+                  }
+                ]
+              }
+            ],
+            tabs: DEFAULT_TABS_TEMPLATE(),
+            entries: [
+              {
+                id: 'entry-edric',
+                tabId: 'tab-chars',
+                title: 'Lorde Edric Valen',
+                subtitle: 'Patriarca da Casa Valen',
+                tags: 'Nobreza, Casa Valen, Patriarca',
+                image: makeSvgAvatar('EV', '#2c1e16', '#593b25', '#ebd282'),
+                imageCaption: 'Brasão e retrato de Lorde Edric',
+                content: `<p><strong>Lorde Edric Valen</strong> governou a Biblioteca de Cinzas por três décadas, mantendo a neutralidade da Casa Valen durante as guerras civis do sul.</p>`,
+                secrets: `<p>Edric fez um pacto secreto com o Culto da Chama Silenciosa para proteger Lyra dos caçadores imperiais.</p>`,
+                infobox: [
+                  { id: uid('f'), label: 'Afiliação', value: 'Casa Valen' },
+                  { id: uid('f'), label: 'Raça', value: 'Humano' },
+                  { id: uid('f'), label: 'Status', value: 'Falecido' }
+                ],
+                attachments: [],
+                mapPins: []
+              },
+              {
+                id: 'entry-elena',
+                tabId: 'tab-chars',
+                title: 'Lady Elena Valen',
+                subtitle: 'Matriarca da Casa Valen',
+                tags: 'Nobreza, Casa Valen, Diplomata',
+                image: makeSvgAvatar('EL', '#361a24', '#6b2c3e', '#f3d58d'),
+                imageCaption: 'Retrato oficial em Valenrath',
+                content: `<p>Conhecida por sua inteligência afiada, <strong>Lady Elena</strong> negociou a Paz de Âmbar e fundou a ala secreta de manuscritos rúnicos.</p>`,
+                secrets: `<p>Elena sabia da verdadeira origem de Lyra desde o primeiro dia e deixou cartas cifradas escondidas no cofre da torre leste.</p>`,
+                infobox: [
+                  { id: uid('f'), label: 'Afiliação', value: 'Casa Valen' },
+                  { id: uid('f'), label: 'Raça', value: 'Humana' },
+                  { id: uid('f'), label: 'Status', value: 'Desaparecida' }
+                ],
+                attachments: [],
+                mapPins: []
+              },
+              {
+                id: 'entry-lyra',
+                tabId: 'tab-chars',
+                title: 'Lyra Valen',
+                subtitle: 'Herdeira da Casa Valen • Arquivista Real',
+                tags: 'Protagonista, Nobreza, Magia Rúnica',
+                image: makeSvgAvatar('LV', '#1d2436', '#3d4c73', '#d4af37'),
+                imageCaption: 'Retrato de Lyra nos arquivos de Valenrath',
+                content: `<p><strong>Lyra Valen</strong> é a filha mais nova da Casa Valen e a única sobrevivente do cerco à Biblioteca de Cinzas. Desenvolveu uma afinidade rara para decifrar runas da Primeira Era.</p>`,
+                secrets: `<p><strong>Reviravolta (Livro II):</strong> Lyra carrega a marca adormecida da última Rainha de Bronze.</p>`,
+                infobox: [
+                  { id: uid('f'), label: 'Afiliação', value: 'Casa Valen / Ordem dos Arquivistas' },
+                  { id: uid('f'), label: 'Raça', value: 'Humana (Sangue Antigo)' },
+                  { id: uid('f'), label: 'Idade', value: '23 anos' },
+                  { id: uid('f'), label: 'Status', value: 'Viva' }
+                ],
+                attachments: [],
+                mapPins: []
+              },
+              {
+                id: 'entry-kaelen',
+                tabId: 'tab-chars',
+                title: 'Kaelen, o Juramentado',
+                subtitle: 'Ex-Cavaleiro da Guarda Solar',
+                tags: 'Guerreiro, Guardião, Exilado',
+                image: makeSvgAvatar('KJ', '#162421', '#2b4a42', '#d4af37'),
+                imageCaption: 'Kaelen com a capa cinzenta do exílio',
+                content: `<p>Outrora o mais jovem capitão da Guarda Solar, <strong>Kaelen</strong> abandonou seu posto após recusar uma ordem direta do Conselho Regente.</p>`,
+                secrets: `<p>Kaelen sabe quem assassinou o antigo Rei, mas está preso por um voto mágico que o impede de pronunciar o nome do culpado.</p>`,
+                infobox: [
+                  { id: uid('f'), label: 'Afiliação', value: 'Independente (ex-Guarda Solar)' },
+                  { id: uid('f'), label: 'Raça', value: 'Humano' },
+                  { id: uid('f'), label: 'Idade', value: '34 anos' },
+                  { id: uid('f'), label: 'Status', value: 'Vivo (Procurado)' }
+                ],
+                attachments: [],
+                mapPins: []
+              },
+              {
+                id: 'entry-alvorada',
+                tabId: 'tab-weapons',
+                title: 'Alvorada Quebrada',
+                subtitle: 'Espada Longa de Aço Solar',
+                tags: 'Relíquia, Primeira Era, Arma Mágica',
+                image: makeSvgAvatar('AQ', '#2e2012', '#6b491c', '#ebd282'),
+                imageCaption: 'Lâmina fissurada com veios dourados',
+                content: `<p>Forjada nos últimos dias da Primeira Era, <strong>Alvorada Quebrada</strong> dissipa a Névoa Cinzenta sempre que empunhada por um juramentado.</p>`,
+                secrets: `<p>O fragmento da ponta está selado na Catedral de Valenrath.</p>`,
+                infobox: [
+                  { id: uid('f'), label: 'Portador', value: 'Kaelen, o Juramentado' },
+                  { id: uid('f'), label: 'Material', value: 'Aço Solar e âmbar rúnico' }
+                ],
+                attachments: [],
+                mapPins: []
+              },
+              {
+                id: 'entry-mapa-aethelgard',
+                tabId: 'tab-map',
+                title: 'Continente de Aethelgard',
+                subtitle: 'Mapa Geral das Terras Partidas',
+                tags: 'Continente, Geografia, Mapa Principal',
+                image: 'https://placehold.co/960x540/241e18/d4af37?text=Mapa+de+Aethelgard+(Envie+seu+mapa+ou+adicione+marcadores)',
+                imageCaption: 'Cartografia real da Terceira Era',
+                content: `<p>O continente de <strong>Aethelgard</strong> estende-se das Cordilheiras de Geada ao norte até o Mar de Âmbar ao sul.</p>`,
+                secrets: `<p>Existe uma ilha submersa a oeste da costa que só emerge durante eclipses duplos.</p>`,
+                infobox: [
+                  { id: uid('f'), label: 'Continente', value: 'Aethelgard' },
+                  { id: uid('f'), label: 'Capital', value: 'Valenrath' }
+                ],
+                attachments: [],
+                mapPins: [
+                  { id: uid('pin'), x: 52, y: 46, title: 'Valenrath', desc: 'Capital murada onde se encontra a Biblioteca de Cinzas.', color: '#d4af37', linkedEntryId: 'entry-lyra' },
+                  { id: uid('pin'), x: 26, y: 24, title: 'Muralha de Geada', desc: 'Fronteira norte constantemente ameaçada pela Névoa Cinzenta.', color: '#3b82f6', linkedEntryId: '' }
+                ]
+              }
+            ],
+            timeline: {
+              eras: [
+                { id: 'era-1', name: 'Era do Alvorecer', period: 'Ano 0 — 850' },
+                { id: 'era-2', name: 'Era das Cinzas', period: 'Ano 851 — Presente' }
+              ],
+              events: [
+                {
+                  id: 'ev-1',
+                  eraId: 'era-1',
+                  date: 'Ano 412',
+                  title: 'Forja de Alvorada Quebrada',
+                  category: 'Relíquia',
+                  color: '#d4af37',
+                  summary: 'Os mestres ferreiros de Solis forjam a espada solar para conter a primeira incursão da Névoa.',
+                  description: 'Durante sete noites de eclipse, o aço solar foi temperado com âmbar rúnico nas forjas da capital antiga.',
+                  linkedEntryIds: ['entry-alvorada']
+                },
+                {
+                  id: 'ev-2',
+                  eraId: 'era-2',
+                  date: 'Ano 851',
+                  title: 'A Queda do Sol de Bronze',
+                  category: 'Cataclismo',
+                  color: '#ef4444',
+                  summary: 'O artefato central de Valenrath se apaga e o sino da catedral silencia pela primeira vez em séculos.',
+                  description: 'Marco inicial da Era das Cinzas. As fronteiras do norte começam a ser engolidas pela Névoa Cinzenta.',
+                  linkedEntryIds: ['entry-mapa-aethelgard']
+                },
+                {
+                  id: 'ev-3',
+                  eraId: 'era-2',
+                  date: 'Ano 904',
+                  title: 'O Cerco à Biblioteca de Cinzas',
+                  category: 'Conflito',
+                  color: '#a855f7',
+                  summary: 'Lorde Edric cai defendendo os arquivos e Lyra escapa com o selo da Casa Valen.',
+                  description: 'Com ajuda secreta de Kaelen, Lyra foge pela Estrada de Sal levando os manuscritos da Primeira Era.',
+                  linkedEntryIds: ['entry-lyra', 'entry-edric', 'entry-kaelen']
+                }
+              ]
+            },
+            familyTrees: [
+              {
+                id: 'tree-valen',
+                name: 'Casa Valen',
+                description: 'Linhagem principal dos Guardiões da Biblioteca de Cinzas.',
+                nodes: [
+                  { id: 'node-edric', characterId: 'entry-edric', customName: '', customSubtitle: '', customImage: '', generation: 0, x: 180, y: 70, spouseIds: ['node-elena'], parentIds: [] },
+                  { id: 'node-elena', characterId: 'entry-elena', customName: '', customSubtitle: '', customImage: '', generation: 0, x: 460, y: 70, spouseIds: ['node-edric'], parentIds: [] },
+                  { id: 'node-lyra', characterId: 'entry-lyra', customName: '', customSubtitle: '', customImage: '', generation: 1, x: 320, y: 290, spouseIds: [], parentIds: ['node-edric', 'node-elena'] }
+                ]
+              }
+            ]
+          }
+        ]
+      };
+    }
+
+    function ensureWorldStructures(world) {
+      if (!world.timeline) {
+        world.timeline = { eras: [{ id: uid('era'), name: 'Primeira Era', period: 'Início' }], events: [] };
+      }
+      if (!Array.isArray(world.familyTrees) || world.familyTrees.length === 0) {
+        world.familyTrees = [{ id: uid('tree'), name: 'Linhagem Principal', description: '', nodes: [] }];
+      }
+    }
+
+    /* ==========================================================================
+       4. ESTADO DA APLICAÇÃO E CONTROLE DE SELEÇÃO DO EDITOR RICO
+       ========================================================================== */
+    let state = {
+      data: null,
+      view: 'worlds', // 'worlds' | 'workspace'
+      activeWorldId: null,
+      activeTabId: 'books', // 'books' | 'timeline' | 'family-tree' | tab.id
+      activeBookId: null,
+      activeChapterId: null,
+      activeEntryId: null,
+      searchQuery: '',
+      sidebarOpen: false,
+      secretsRevealed: false,
+      mapPinMode: false,
+      activePinId: null,
+      // Timeline
+      timelineEraFilter: 'all',
+      timelineSearch: '',
+      // Family Tree
+      activeTreeId: null,
+      treeZoom: 1,
+      selectedTreeNodeId: null,
+      // Popover de cor aberto na toolbar
+      openColorMenu: null, // { editorId, type: 'foreColor' | 'hiliteColor' } | null
+      saveStatus: 'Salvo automaticamente'
+    };
+
+    let saveTimer = null;
+    let lastFocusedEditorId = null;
+
+    // Preservação dinâmica do Range de seleção no editor rico
+    let savedRange = null;
+    let savedEditorId = null;
+
+    function captureSelectionIfInEditor() {
+      const sel = window.getSelection();
+      if (!sel || sel.rangeCount === 0) return;
+      const range = sel.getRangeAt(0);
+      let node = range.commonAncestorContainer;
+      if (node.nodeType === 3) node = node.parentNode;
+      const editor = node && node.closest ? node.closest('.rich-editor') : null;
+      if (editor && editor.id) {
+        savedRange = range.cloneRange();
+        savedEditorId = editor.id;
+      }
+    }
+
+    document.addEventListener('selectionchange', captureSelectionIfInEditor);
+
+    function restoreSelection(editorId) {
+      const editor = document.getElementById(editorId);
+      if (!editor) return false;
+      editor.focus();
+      if (savedRange && savedEditorId === editorId) {
+        try {
+          const sel = window.getSelection();
+          sel.removeAllRanges();
+          sel.addRange(savedRange);
+          return true;
+        } catch (e) {
+          return false;
+        }
+      }
+      return false;
+    }
+
+    function applyRichCommand(editorId, command, value = null) {
+      const editor = document.getElementById(editorId);
+      if (!editor) return;
+      restoreSelection(editorId);
+      try {
+        if (command === 'hiliteColor' && value === 'transparent') {
+          document.execCommand('hiliteColor', false, 'transparent');
+          document.execCommand('backColor', false, 'transparent');
+        } else {
+          document.execCommand('styleWithCSS', false, true);
+          document.execCommand(command, false, value);
+        }
+      } catch (e) {
+        try { document.execCommand(command, false, value); } catch (err) {}
+      }
+      // Atualiza o savedRange mantendo a seleção ativa para testes contínuos de cor
+      captureSelectionIfInEditor();
+      editor.dispatchEvent(new Event('input'));
+    }
+
+    /* ==========================================================================
+       5. GETTERS E UTILITÁRIOS
+       ========================================================================== */
+    function getActiveWorld() {
+      const w = state.data?.worlds.find(x => x.id === state.activeWorldId) || null;
+      if (w) ensureWorldStructures(w);
+      return w;
+    }
+    function getActiveBook() {
+      const w = getActiveWorld();
+      return w ? (w.books.find(b => b.id === state.activeBookId) || w.books[0] || null) : null;
+    }
+    function getActiveChapter() {
+      const b = getActiveBook();
+      return b ? (b.chapters.find(c => c.id === state.activeChapterId) || b.chapters[0] || null) : null;
+    }
+    function getActiveTab() {
+      const w = getActiveWorld();
+      if (!w || ['books', 'timeline', 'family-tree'].includes(state.activeTabId)) return null;
+      return w.tabs.find(t => t.id === state.activeTabId) || null;
+    }
+    function getActiveEntry() {
+      const w = getActiveWorld();
+      return (w && state.activeEntryId) ? (w.entries.find(e => e.id === state.activeEntryId) || null) : null;
+    }
+    function getActiveTree() {
+      const w = getActiveWorld();
+      if (!w) return null;
+      return w.familyTrees.find(t => t.id === state.activeTreeId) || w.familyTrees[0] || null;
+    }
+    function getCharactersTabId(world) {
+      const t = world.tabs.find(x => x.id === 'tab-chars' || x.name.toLowerCase().includes('personage'));
+      return t ? t.id : (world.tabs[0]?.id || 'tab-chars');
+    }
+    function getWorldCharacters(world) {
+      const charTabId = getCharactersTabId(world);
+      return world.entries.filter(e => e.tabId === charTabId);
+    }
+
+    function updateSaveIndicator(text) {
+      state.saveStatus = text;
+      const el = document.getElementById('save-status-text');
+      if (el) el.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${text.includes('Salvando') ? 'bg-amber-400' : 'bg-emerald-400'}"></span> ${text}`;
+    }
+
+    function scheduleSave() {
+      updateSaveIndicator('Salvando...');
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(async () => {
+        await StorageDB.save(state.data);
+        updateSaveIndicator('Salvo automaticamente');
+      }, 350);
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const borderClass = type === 'error' ? 'border-red-500/50' : 'border-gold-400/50';
+      toast.className = `pointer-events-auto animate-fade bg-surface border ${borderClass} text-primary px-4 py-2.5 rounded-xl shadow-xl text-sm flex items-center gap-2`;
+      toast.innerHTML = `<i data-lucide="${type === 'error' ? 'alert-circle' : 'check-circle-2'}" class="w-4 h-4 text-accent"></i><span>${escapeHtml(message)}</span>`;
+      container.appendChild(toast);
+      lucide.createIcons({ nodes: [toast] });
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.25s';
+        setTimeout(() => toast.remove(), 260);
+      }, 2800);
+    }
+
+    function escapeHtml(str = '') {
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+    function stripHtml(html = '') {
+      const tmp = document.createElement('div');
+      tmp.innerHTML = html;
+      return (tmp.textContent || tmp.innerText || '').trim();
+    }
+    function countWords(html = '') {
+      const text = stripHtml(html);
+      return text ? text.split(/\s+/).filter(Boolean).length : 0;
+    }
+    function formatFileSize(bytes = 0) {
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+    }
+    function applyTheme() {
+      document.documentElement.classList.toggle('dark', state.data.theme !== 'light');
+    }
+    function toggleTheme() {
+      state.data.theme = state.data.theme === 'dark' ? 'light' : 'dark';
+      applyTheme();
+      scheduleSave();
+      render();
+    }
+
+    /* ==========================================================================
+       6. BACKUP JSON
+       ========================================================================== */
+    function exportBackup() {
+      try {
+        const blob = new Blob([JSON.stringify(state.data, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `grimorio-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('Backup exportado com sucesso!');
+      } catch (e) { showToast('Erro ao exportar backup.', 'error'); }
+    }
+
+    function triggerImportBackup() {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = '.json,application/json';
+      input.onchange = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = async (ev) => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            if (!parsed || !Array.isArray(parsed.worlds)) throw new Error('Inválido');
+            state.data = parsed;
+            applyTheme();
+            await StorageDB.save(state.data);
+            state.view = 'worlds';
+            state.activeWorldId = null;
+            render();
+            showToast('Backup importado com sucesso!');
+          } catch (err) { showToast('Arquivo de backup inválido.', 'error'); }
+        };
+        reader.readAsText(file);
+      };
+      input.click();
+    }
+
+    /* ==========================================================================
+       7. BARRA DE FORMATAÇÃO RICH TEXT COM CORES DINÂMICAS (SEM PERDER SELEÇÃO)
+       ========================================================================== */
+    function toggleColorPopover(editorId, type) {
+      captureSelectionIfInEditor();
+      const popId = `color-pop-${editorId}-${type}`;
+      document.querySelectorAll('.color-popover-panel').forEach(el => {
+        if (el.id !== popId) el.classList.add('hidden');
+      });
+      const panel = document.getElementById(popId);
+      if (panel) panel.classList.toggle('hidden');
+    }
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.color-picker-wrapper')) {
+        document.querySelectorAll('.color-popover-panel').forEach(el => el.classList.add('hidden'));
+      }
+    });
+
+    function renderToolbar(editorId, attachmentContext) {
+      return `
+        <div class="flex flex-wrap items-center gap-1 p-2 bg-elevated border border-subtle rounded-xl mb-4 sticky top-2 z-20 shadow-sm">
+          <!-- Fonte -->
+          <select title="Fonte" onmousedown="captureSelectionIfInEditor()" onchange="applyRichCommand('${editorId}', 'fontName', this.value)"
+            class="bg-surface border border-subtle text-primary text-xs rounded-lg px-2 py-1.5 outline-none focus:border-gold-400">
+            <option value="Lora">Lora (Literária)</option>
+            <option value="Cinzel">Cinzel (Fantasia)</option>
+            <option value="Inter">Inter (Moderna)</option>
+            <option value="Dancing Script">Dancing Script</option>
+            <option value="JetBrains Mono">JetBrains Mono</option>
+          </select>
+
+          <!-- Tamanho -->
+          <select title="Tamanho da letra" onmousedown="captureSelectionIfInEditor()" onchange="applyRichCommand('${editorId}', 'fontSize', this.value)"
+            class="bg-surface border border-subtle text-primary text-xs rounded-lg px-2 py-1.5 outline-none focus:border-gold-400">
+            <option value="2">Pequena</option>
+            <option value="3" selected>Normal</option>
+            <option value="4">Média</option>
+            <option value="5">Grande</option>
+            <option value="6">Título</option>
+          </select>
+
+          <div class="w-px h-5 bg-subtle mx-1 hidden sm:block"></div>
+
+          <!-- Estilo -->
+          <button type="button" title="Negrito" onmousedown="event.preventDefault()" onclick="applyRichCommand('${editorId}', 'bold')" class="p-1.5 rounded-lg hover:bg-accent-soft text-primary"><i data-lucide="bold" class="w-4 h-4"></i></button>
+          <button type="button" title="Itálico" onmousedown="event.preventDefault()" onclick="applyRichCommand('${editorId}', 'italic')" class="p-1.5 rounded-lg hover:bg-accent-soft text-primary"><i data-lucide="italic" class="w-4 h-4"></i></button>
+          <button type="button" title="Sublinhado" onmousedown="event.preventDefault()" onclick="applyRichCommand('${editorId}', 'underline')" class="p-1.5 rounded-lg hover:bg-accent-soft text-primary"><i data-lucide="underline" class="w-4 h-4"></i></button>
+          <button type="button" title="Tachado" onmousedown="event.preventDefault()" onclick="applyRichCommand('${editorId}', 'strikeThrough')" class="p-1.5 rounded-lg hover:bg-accent-soft text-primary"><i data-lucide="strikethrough" class="w-4 h-4"></i></button>
+
+          <div class="w-px h-5 bg-subtle mx-1 hidden sm:block"></div>
+
+          <!-- Cor do Texto (Paleta Rápida + Seletor Livre em Tempo Real) -->
+          <div class="relative color-picker-wrapper">
+            <button type="button" title="Cor do texto" onmousedown="event.preventDefault()" onclick="toggleColorPopover('${editorId}', 'foreColor')"
+              class="px-2 py-1.5 rounded-lg hover:bg-accent-soft text-primary flex items-center gap-1 text-xs font-medium">
+              <i data-lucide="palette" class="w-4 h-4 text-accent"></i>
+              <span class="hidden md:inline">Cor</span>
+            </button>
+            <div id="color-pop-${editorId}-foreColor" class="color-popover-panel hidden absolute left-0 top-full mt-1.5 w-52 p-3 rounded-xl bg-surface border border-subtle shadow-2xl z-40">
+              <p class="text-[11px] font-semibold text-secondary mb-2">Cor do Texto</p>
+              <div class="grid grid-cols-4 gap-1.5 mb-2.5">
+                ${TEXT_COLOR_SWATCHES.map(c => `
+                  <button type="button" title="${c.name}" onmousedown="event.preventDefault()"
+                    onclick="applyRichCommand('${editorId}', 'foreColor', '${c.hex}')"
+                    class="w-full h-7 rounded-lg border border-subtle hover:scale-105 transition" style="background:${c.hex}"></button>
+                `).join('')}
+              </div>
+              <label class="flex items-center justify-between gap-2 text-[11px] text-secondary pt-2 border-t border-subtle cursor-pointer">
+                <span>Cor personalizada:</span>
+                <input type="color" value="#d4af37"
+                  onmousedown="captureSelectionIfInEditor()"
+                  oninput="applyRichCommand('${editorId}', 'foreColor', this.value)"
+                  onchange="applyRichCommand('${editorId}', 'foreColor', this.value)"
+                  class="w-7 h-6 bg-transparent border-0 cursor-pointer p-0" />
+              </label>
+            </div>
+          </div>
+
+          <!-- Cor de Destaque (Marca-texto) -->
+          <div class="relative color-picker-wrapper">
+            <button type="button" title="Cor de destaque (marca-texto)" onmousedown="event.preventDefault()" onclick="toggleColorPopover('${editorId}', 'hiliteColor')"
+              class="px-2 py-1.5 rounded-lg hover:bg-accent-soft text-primary flex items-center gap-1 text-xs font-medium">
+              <i data-lucide="highlighter" class="w-4 h-4 text-amber-400"></i>
+              <span class="hidden md:inline">Destaque</span>
+            </button>
+            <div id="color-pop-${editorId}-hiliteColor" class="color-popover-panel hidden absolute left-0 top-full mt-1.5 w-52 p-3 rounded-xl bg-surface border border-subtle shadow-2xl z-40">
+              <p class="text-[11px] font-semibold text-secondary mb-2">Cor de Destaque</p>
+              <div class="grid grid-cols-4 gap-1.5 mb-2.5">
+                ${HIGHLIGHT_SWATCHES.map(c => `
+                  <button type="button" title="${c.name}" onmousedown="event.preventDefault()"
+                    onclick="applyRichCommand('${editorId}', 'hiliteColor', '${c.hex}')"
+                    class="w-full h-7 rounded-lg border border-subtle hover:scale-105 transition flex items-center justify-center text-[10px]"
+                    style="background:${c.hex === 'transparent' ? 'transparent' : c.hex}">${c.hex === 'transparent' ? '✕' : ''}</button>
+                `).join('')}
+              </div>
+              <label class="flex items-center justify-between gap-2 text-[11px] text-secondary pt-2 border-t border-subtle cursor-pointer">
+                <span>Cor personalizada:</span>
+                <input type="color" value="#5c4814"
+                  onmousedown="captureSelectionIfInEditor()"
+                  oninput="applyRichCommand('${editorId}', 'hiliteColor', this.value)"
+                  onchange="applyRichCommand('${editorId}', 'hiliteColor', this.value)"
+                  class="w-7 h-6 bg-transparent border-0 cursor-pointer p-0" />
+              </label>
+            </div>
+          </div>
+
+          <div class="w-px h-5 bg-subtle mx-1 hidden sm:block"></div>
+
+          <!-- Alinhamento -->
+          <button type="button" title="Esquerda" onmousedown="event.preventDefault()" onclick="applyRichCommand('${editorId}', 'justifyLeft')" class="p-1.5 rounded-lg hover:bg-accent-soft text-primary"><i data-lucide="align-left" class="w-4 h-4"></i></button>
+          <button type="button" title="Centralizar" onmousedown="event.preventDefault()" onclick="applyRichCommand('${editorId}', 'justifyCenter')" class="p-1.5 rounded-lg hover:bg-accent-soft text-primary"><i data-lucide="align-center" class="w-4 h-4"></i></button>
+          <button type="button" title="Direita" onmousedown="event.preventDefault()" onclick="applyRichCommand('${editorId}', 'justifyRight')" class="p-1.5 rounded-lg hover:bg-accent-soft text-primary"><i data-lucide="align-right" class="w-4 h-4"></i></button>
+          <button type="button" title="Justificar" onmousedown="event.preventDefault()" onclick="applyRichCommand('${editorId}', 'justifyFull')" class="p-1.5 rounded-lg hover:bg-accent-soft text-primary"><i data-lucide="align-justify" class="w-4 h-4"></i></button>
+
+          <div class="w-px h-5 bg-subtle mx-1 hidden sm:block"></div>
+
+          <!-- Listas & Citação -->
+          <button type="button" title="Lista" onmousedown="event.preventDefault()" onclick="applyRichCommand('${editorId}', 'insertUnorderedList')" class="p-1.5 rounded-lg hover:bg-accent-soft text-primary"><i data-lucide="list" class="w-4 h-4"></i></button>
+          <button type="button" title="Lista numerada" onmousedown="event.preventDefault()" onclick="applyRichCommand('${editorId}', 'insertOrderedList')" class="p-1.5 rounded-lg hover:bg-accent-soft text-primary"><i data-lucide="list-ordered" class="w-4 h-4"></i></button>
+          <button type="button" title="Citação" onmousedown="event.preventDefault()" onclick="applyRichCommand('${editorId}', 'formatBlock', 'blockquote')" class="p-1.5 rounded-lg hover:bg-accent-soft text-primary"><i data-lucide="quote" class="w-4 h-4"></i></button>
+
+          <div class="w-px h-5 bg-subtle mx-1 hidden sm:block"></div>
+
+          <!-- Imagem & Anexos -->
+          <button type="button" title="Inserir imagem no texto" onmousedown="captureSelectionIfInEditor()" onclick="openInsertImageModal('${editorId}')" class="px-2 py-1.5 rounded-lg hover:bg-accent-soft text-primary text-xs flex items-center gap-1.5 font-medium">
+            <i data-lucide="image-plus" class="w-4 h-4 text-accent"></i><span class="hidden md:inline">Imagem</span>
+          </button>
+          ${attachmentContext ? `
+            <button type="button" title="Anexar arquivo" onclick="triggerAttachmentUpload('${attachmentContext}')" class="px-2 py-1.5 rounded-lg hover:bg-accent-soft text-primary text-xs flex items-center gap-1.5 font-medium">
+              <i data-lucide="paperclip" class="w-4 h-4 text-accent"></i><span class="hidden md:inline">Anexar</span>
+            </button>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function openInsertImageModal(editorId) {
+      lastFocusedEditorId = editorId;
+      openModal(`
+        <div class="p-6">
+          <h3 class="font-cinzel text-lg font-semibold text-accent mb-4 flex items-center gap-2">
+            <i data-lucide="image-plus" class="w-5 h-5"></i> Inserir Imagem no Texto
+          </h3>
+          <div class="space-y-4">
+            <div>
+              <label class="block text-xs font-medium text-secondary mb-1.5">Enviar do computador</label>
+              <input type="file" id="rich-img-file" accept="image/*" class="w-full text-xs text-secondary file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-accent-soft file:text-accent file:font-medium cursor-pointer" />
+            </div>
+            <div class="flex items-center gap-3 text-xs text-secondary"><div class="flex-1 h-px bg-subtle"></div><span>ou URL</span><div class="flex-1 h-px bg-subtle"></div></div>
+            <input type="url" id="rich-img-url" placeholder="https://..." class="w-full bg-app border border-subtle rounded-xl px-3 py-2 text-sm text-primary outline-none focus:border-gold-400" />
+          </div>
+          <div class="flex justify-end gap-2 mt-6">
+            <button onclick="closeModal()" class="px-4 py-2 rounded-xl text-sm text-secondary hover:bg-elevated">Cancelar</button>
+            <button onclick="confirmInsertImage()" class="px-4 py-2 rounded-xl text-sm font-medium bg-gold-400 text-stone-950 hover:bg-gold-300">Inserir</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function confirmInsertImage() {
+      const fileInput = document.getElementById('rich-img-file');
+      const urlInput = document.getElementById('rich-img-url');
+      const insert = (src) => {
+        restoreSelection(lastFocusedEditorId);
+        const editor = document.getElementById(lastFocusedEditorId);
+        if (editor) {
+          editor.focus();
+          document.execCommand('insertHTML', false, `<img src="${src}" alt="Imagem" style="max-width:100%; border-radius:12px;" /><p><br></p>`);
+          editor.dispatchEvent(new Event('input'));
+        }
+        closeModal();
+      };
+      if (fileInput?.files?.[0]) {
+        const reader = new FileReader();
+        reader.onload = (e) => insert(e.target.result);
+        reader.readAsDataURL(fileInput.files[0]);
+      } else if (urlInput?.value.trim()) {
+        insert(urlInput.value.trim());
+      } else {
+        showToast('Selecione uma imagem ou informe uma URL.', 'error');
+      }
+    }
+
+    /* ==========================================================================
+       8. ANEXOS DE ARQUIVOS
+       ========================================================================== */
+    function triggerAttachmentUpload(context) {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.onchange = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const att = { id: uid('att'), name: file.name, type: file.type, size: file.size, dataUrl: ev.target.result };
+          const target = context === 'chapter' ? getActiveChapter() : getActiveEntry();
+          if (target) {
+            target.attachments = target.attachments || [];
+            target.attachments.push(att);
+            scheduleSave();
+            render();
+            showToast(`Arquivo "${file.name}" anexado!`);
+          }
+        };
+        reader.readAsDataURL(file);
+      };
+      input.click();
+    }
+
+    function downloadAttachment(context, attId) {
+      const target = context === 'chapter' ? getActiveChapter() : getActiveEntry();
+      const att = (target?.attachments || []).find(a => a.id === attId);
+      if (!att) return;
+      const a = document.createElement('a');
+      a.href = att.dataUrl;
+      a.download = att.name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
+    function removeAttachment(context, attId) {
+      const target = context === 'chapter' ? getActiveChapter() : getActiveEntry();
+      if (target) {
+        target.attachments = (target.attachments || []).filter(a => a.id !== attId);
+        scheduleSave();
+        render();
+      }
+    }
+
+    function renderAttachmentsSection(attachments = [], context) {
+      return `
+        <div class="mt-8 pt-6 border-t border-subtle">
+          <div class="flex items-center justify-between mb-3">
+            <h4 class="font-cinzel text-sm font-semibold text-accent flex items-center gap-2">
+              <i data-lucide="paperclip" class="w-4 h-4"></i> Arquivos Anexados (${attachments.length})
+            </h4>
+            <button onclick="triggerAttachmentUpload('${context}')" class="text-xs px-3 py-1.5 rounded-lg bg-elevated border border-subtle hover:border-gold-400 text-primary flex items-center gap-1.5">
+              <i data-lucide="upload" class="w-3.5 h-3.5 text-accent"></i> Anexar
+            </button>
+          </div>
+          ${attachments.length === 0
+            ? `<p class="text-xs text-secondary italic">Nenhum arquivo anexado ainda.</p>`
+            : `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                ${attachments.map(att => `
+                  <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-elevated border border-subtle">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="w-8 h-8 rounded-lg bg-accent-soft flex items-center justify-center shrink-0"><i data-lucide="file-text" class="w-4 h-4 text-accent"></i></div>
+                      <div class="min-w-0">
+                        <p class="text-xs font-medium text-primary truncate">${escapeHtml(att.name)}</p>
+                        <p class="text-[11px] text-secondary">${formatFileSize(att.size)}</p>
+                      </div>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                      <button onclick="downloadAttachment('${context}', '${att.id}')" title="Baixar" class="p-1.5 rounded-lg hover:bg-accent-soft text-accent"><i data-lucide="download" class="w-4 h-4"></i></button>
+                      <button onclick="removeAttachment('${context}', '${att.id}')" title="Remover" class="p-1.5 rounded-lg hover:bg-red-500/15 text-red-400"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>`
+          }
+        </div>
+      `;
+    }
+
+    /* ==========================================================================
+       9. TELA 1 — SELEÇÃO DE MUNDOS
+       ========================================================================== */
+    function renderWorldsScreen() {
+      const worlds = state.data.worlds;
+      return `
+        <header class="border-b border-subtle bg-surface/90 backdrop-blur sticky top-0 z-30">
+          <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <div class="w-9 h-9 rounded-xl bg-accent-soft border border-gold-400/30 flex items-center justify-center">
+                <i data-lucide="book-marked" class="w-5 h-5 text-accent"></i>
+              </div>
+              <div>
+                <h1 class="font-cinzel text-lg sm:text-xl font-bold tracking-wide text-primary leading-tight">Grimório</h1>
+                <p class="text-[11px] text-secondary hidden sm:block">Estúdio Pessoal de Worldbuilding</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="triggerImportBackup()" class="px-3 py-2 rounded-xl bg-elevated border border-subtle hover:border-gold-400 text-xs font-medium text-primary flex items-center gap-1.5">
+                <i data-lucide="upload" class="w-3.5 h-3.5 text-accent"></i><span class="hidden sm:inline">Importar</span>
+              </button>
+              <button onclick="exportBackup()" class="px-3 py-2 rounded-xl bg-elevated border border-subtle hover:border-gold-400 text-xs font-medium text-primary flex items-center gap-1.5">
+                <i data-lucide="download" class="w-3.5 h-3.5 text-accent"></i><span class="hidden sm:inline">Backup</span>
+              </button>
+              <button onclick="toggleTheme()" class="p-2 rounded-xl bg-elevated border border-subtle hover:border-gold-400 text-accent">
+                <i data-lucide="${state.data.theme === 'dark' ? 'sun' : 'moon'}" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-12">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
+            <div>
+              <p class="text-xs uppercase tracking-[0.2em] text-accent font-semibold mb-1.5">Seus Universos</p>
+              <h2 class="font-cinzel text-2xl sm:text-4xl font-bold text-primary">Seleção de Mundos</h2>
+              <p class="text-sm text-secondary mt-2 max-w-xl">Escolha um universo para escrever seus livros, expandir a enciclopédia, montar linhas do tempo e árvores genealógicas.</p>
+            </div>
+            <button onclick="openWorldModal()" class="px-5 py-3 rounded-xl bg-gold-400 hover:bg-gold-300 text-stone-950 font-semibold text-sm shadow-lg flex items-center justify-center gap-2 transition shrink-0">
+              <i data-lucide="plus" class="w-4 h-4"></i> Criar Novo Mundo
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            ${worlds.map(w => {
+              const bgStyle = w.coverType === 'image'
+                ? `background-image: url('${w.coverValue}'); background-size: cover; background-position: center;`
+                : `background: ${w.coverValue || COVER_GRADIENTS[0].css};`;
+              return `
+                <div class="group bg-surface border border-subtle hover:border-gold-400/70 rounded-2xl overflow-hidden flex flex-col transition-all duration-200 hover:-translate-y-1 shadow-lg">
+                  <div onclick="enterWorld('${w.id}')" class="h-44 relative cursor-pointer overflow-hidden" style="${bgStyle}">
+                    <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent"></div>
+                    <div class="absolute top-3 right-3 flex items-center gap-1.5 opacity-100 sm:opacity-0 group-hover:opacity-100 transition" onclick="event.stopPropagation()">
+                      <button onclick="openWorldModal('${w.id}')" class="p-2 rounded-lg bg-black/60 hover:bg-black/80 text-white backdrop-blur"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                      <button onclick="confirmDeleteWorld('${w.id}')" class="p-2 rounded-lg bg-black/60 hover:bg-red-600/80 text-white backdrop-blur"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                    </div>
+                    <div class="absolute bottom-3 left-4 right-4">
+                      <span class="inline-block text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-black/50 text-amber-300 border border-amber-400/30 backdrop-blur mb-1.5">${escapeHtml(w.genre || 'Fantasia')}</span>
+                      <h3 class="font-cinzel text-xl font-bold text-white leading-snug drop-shadow">${escapeHtml(w.name)}</h3>
+                    </div>
+                  </div>
+                  <div onclick="enterWorld('${w.id}')" class="p-5 flex-1 flex flex-col justify-between cursor-pointer">
+                    <p class="text-sm text-secondary line-clamp-3 mb-5">${escapeHtml(w.description || 'Sem descrição ainda.')}</p>
+                    <div class="flex items-center justify-between pt-3 border-t border-subtle text-xs text-secondary">
+                      <div class="flex items-center gap-4">
+                        <span class="flex items-center gap-1.5"><i data-lucide="book-open" class="w-3.5 h-3.5 text-accent"></i> ${w.books.length} livros</span>
+                        <span class="flex items-center gap-1.5"><i data-lucide="library" class="w-3.5 h-3.5 text-accent"></i> ${w.entries.length} fichas</span>
+                      </div>
+                      <span class="text-accent font-medium flex items-center gap-1">Abrir <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></span>
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </main>
+      `;
+    }
+
+    function enterWorld(worldId) {
+      const world = state.data.worlds.find(w => w.id === worldId);
+      if (!world) return;
+      ensureWorldStructures(world);
+      state.activeWorldId = worldId;
+      state.view = 'workspace';
+      state.activeTabId = 'books';
+      state.activeBookId = world.books[0]?.id || null;
+      state.activeChapterId = world.books[0]?.chapters[0]?.id || null;
+      state.activeTreeId = world.familyTrees[0]?.id || null;
+      state.activeEntryId = null;
+      state.searchQuery = '';
+      state.sidebarOpen = false;
+      render();
+    }
+
+    function openWorldModal(worldId = null) {
+      const world = worldId ? state.data.worlds.find(w => w.id === worldId) : null;
+      const selectedGrad = (world && world.coverType === 'gradient') ? world.coverValue : COVER_GRADIENTS[0].css;
+      openModal(`
+        <div class="p-6">
+          <h3 class="font-cinzel text-xl font-bold text-accent mb-4">${world ? 'Editar Mundo' : 'Criar Novo Mundo'}</h3>
+          <div class="space-y-4">
+            <div>
+              <label class="block text-xs font-medium text-secondary mb-1">Nome do Mundo *</label>
+              <input id="world-name" type="text" value="${escapeHtml(world?.name || '')}" placeholder="Ex: Crônicas de Aethelgard" class="w-full bg-app border border-subtle rounded-xl px-3.5 py-2.5 text-sm text-primary outline-none focus:border-gold-400" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-secondary mb-1">Gênero / Subtítulo</label>
+              <input id="world-genre" type="text" value="${escapeHtml(world?.genre || '')}" placeholder="Ex: Alta Fantasia" class="w-full bg-app border border-subtle rounded-xl px-3.5 py-2.5 text-sm text-primary outline-none focus:border-gold-400" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-secondary mb-1">Resumo</label>
+              <textarea id="world-desc" rows="3" class="w-full bg-app border border-subtle rounded-xl px-3.5 py-2.5 text-sm text-primary outline-none focus:border-gold-400">${escapeHtml(world?.description || '')}</textarea>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-secondary mb-2">Paleta de Capa</label>
+              <div class="grid grid-cols-3 gap-2" id="world-grad-picker">
+                ${COVER_GRADIENTS.map(g => `
+                  <button type="button" onclick="selectWorldGrad(this, '${g.css}')" class="h-9 rounded-xl border-2 transition ${selectedGrad === g.css ? 'border-gold-400' : 'border-transparent'}" style="background:${g.css}"></button>
+                `).join('')}
+              </div>
+              <input type="hidden" id="world-selected-grad" value="${selectedGrad}" />
+            </div>
+          </div>
+          <div class="flex justify-end gap-2 mt-6">
+            <button onclick="closeModal()" class="px-4 py-2 rounded-xl text-sm text-secondary hover:bg-elevated">Cancelar</button>
+            <button onclick="saveWorldModal('${worldId || ''}')" class="px-5 py-2 rounded-xl text-sm font-semibold bg-gold-400 text-stone-950 hover:bg-gold-300">Salvar</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function selectWorldGrad(btn, css) {
+      document.querySelectorAll('#world-grad-picker button').forEach(b => b.classList.remove('border-gold-400'));
+      btn.classList.add('border-gold-400');
+      document.getElementById('world-selected-grad').value = css;
+    }
+
+    function saveWorldModal(worldId) {
+      const name = document.getElementById('world-name').value.trim();
+      const genre = document.getElementById('world-genre').value.trim() || 'Fantasia';
+      const desc = document.getElementById('world-desc').value.trim();
+      const grad = document.getElementById('world-selected-grad').value;
+      if (!name) return showToast('Informe o nome do mundo.', 'error');
+
+      if (worldId) {
+        const w = state.data.worlds.find(x => x.id === worldId);
+        if (w) { w.name = name; w.genre = genre; w.description = desc; w.coverType = 'gradient'; w.coverValue = grad; }
+      } else {
+        state.data.worlds.unshift({
+          id: uid('world'), name, genre, description: desc, coverType: 'gradient', coverValue: grad, createdAt: Date.now(),
+          books: [{ id: uid('book'), title: 'Livro I', subtitle: '', chapters: [{ id: uid('chap'), title: 'Capítulo I', content: '', attachments: [] }] }],
+          tabs: DEFAULT_TABS_TEMPLATE(),
+          entries: [],
+          timeline: { eras: [{ id: uid('era'), name: 'Primeira Era', period: 'Início' }], events: [] },
+          familyTrees: [{ id: uid('tree'), name: 'Linhagem Principal', description: '', nodes: [] }]
+        });
+      }
+      scheduleSave();
+      closeModal();
+      render();
+    }
+
+    function confirmDeleteWorld(worldId) {
+      const w = state.data.worlds.find(x => x.id === worldId);
+      if (!w) return;
+      openConfirmModal(`Excluir "${w.name}"?`, 'Todos os livros, fichas, linha do tempo e árvores deste mundo serão removidos.', () => {
+        state.data.worlds = state.data.worlds.filter(x => x.id !== worldId);
+        scheduleSave();
+        render();
+      });
+    }
+
+    /* ==========================================================================
+       10. TELA 2 — WORKSPACE (SIDEBAR COM LIVROS, LINHA DO TEMPO, ÁRVORE E WIKI)
+       ========================================================================== */
+    function renderWorkspace() {
+      const world = getActiveWorld();
+      if (!world) { state.view = 'worlds'; return renderWorldsScreen(); }
+
+      let mainContent = '';
+      if (state.activeTabId === 'books') mainContent = renderBooksView(world);
+      else if (state.activeTabId === 'timeline') mainContent = renderTimelineView(world);
+      else if (state.activeTabId === 'family-tree') mainContent = renderFamilyTreeView(world);
+      else mainContent = renderWikiView(world);
+
+      const q = state.searchQuery.trim().toLowerCase();
+      let searchResultsHtml = '';
+      if (q) {
+        const matchedEntries = world.entries.filter(e => (e.title || '').toLowerCase().includes(q) || (e.tags || '').toLowerCase().includes(q));
+        searchResultsHtml = `
+          <div class="mb-3 p-2 rounded-xl bg-app border border-subtle max-h-48 overflow-y-auto space-y-1">
+            <p class="text-[10px] font-semibold uppercase text-accent px-1">Resultados</p>
+            ${matchedEntries.length ? matchedEntries.map(e => `
+              <button onclick="jumpToEntry('${e.tabId}', '${e.id}')" class="w-full text-left px-2 py-1.5 rounded-lg hover:bg-accent-soft text-xs flex items-center gap-2 truncate">
+                <i data-lucide="file-text" class="w-3.5 h-3.5 text-accent shrink-0"></i><span class="truncate">${escapeHtml(e.title)}</span>
+              </button>
+            `).join('') : `<p class="text-xs text-secondary px-1">Nada encontrado.</p>`}
+          </div>
+        `;
+      }
+
+      return `
+        <div class="flex h-screen overflow-hidden bg-app">
+          ${state.sidebarOpen ? `<div onclick="toggleSidebar(false)" class="fixed inset-0 bg-black/60 z-30 lg:hidden"></div>` : ''}
+
+          <aside class="fixed lg:static inset-y-0 left-0 z-40 w-72 bg-surface border-r border-subtle flex flex-col transition-transform duration-200 ${state.sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}">
+            <div class="p-4 border-b border-subtle">
+              <div class="flex items-center justify-between mb-2">
+                <button onclick="exitToWorlds()" class="text-xs font-medium text-secondary hover:text-accent flex items-center gap-1.5"><i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Mundos</button>
+                <div class="flex items-center gap-1">
+                  <button onclick="toggleTheme()" class="p-1.5 rounded-lg hover:bg-elevated text-accent"><i data-lucide="${state.data.theme === 'dark' ? 'sun' : 'moon'}" class="w-4 h-4"></i></button>
+                  <button onclick="toggleSidebar(false)" class="p-1.5 rounded-lg hover:bg-elevated text-secondary lg:hidden"><i data-lucide="x" class="w-4 h-4"></i></button>
+                </div>
+              </div>
+              <h2 class="font-cinzel text-base font-bold text-primary truncate">${escapeHtml(world.name)}</h2>
+              <div class="relative mt-2.5">
+                <i data-lucide="search" class="w-3.5 h-3.5 text-secondary absolute left-3 top-1/2 -translate-y-1/2"></i>
+                <input type="text" value="${escapeHtml(state.searchQuery)}" oninput="handleSearch(this.value)" placeholder="Buscar fichas..."
+                  class="w-full bg-app border border-subtle rounded-xl pl-8 pr-3 py-1.5 text-xs text-primary outline-none focus:border-gold-400" />
+              </div>
+            </div>
+
+            <nav class="flex-1 overflow-y-auto p-3 space-y-1">
+              ${searchResultsHtml}
+
+              <!-- Abas Principais / Ferramentas Especiais -->
+              <button onclick="selectTab('books')" class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium transition ${state.activeTabId === 'books' ? 'bg-accent-soft text-accent border border-gold-400/30' : 'text-primary hover:bg-elevated'}">
+                <span class="flex items-center gap-2.5"><i data-lucide="book-open" class="w-4 h-4"></i><span>Livros & História</span></span>
+                <span class="text-[11px] text-secondary">${world.books.length}</span>
+              </button>
+
+              <button onclick="selectTab('timeline')" class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium transition ${state.activeTabId === 'timeline' ? 'bg-accent-soft text-accent border border-gold-400/30' : 'text-primary hover:bg-elevated'}">
+                <span class="flex items-center gap-2.5"><i data-lucide="hourglass" class="w-4 h-4"></i><span>Linha do Tempo</span></span>
+                <span class="text-[11px] text-secondary">${world.timeline.events.length}</span>
+              </button>
+
+              <button onclick="selectTab('family-tree')" class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium transition ${state.activeTabId === 'family-tree' ? 'bg-accent-soft text-accent border border-gold-400/30' : 'text-primary hover:bg-elevated'}">
+                <span class="flex items-center gap-2.5"><i data-lucide="git-fork" class="w-4 h-4"></i><span>Árvore Genealógica</span></span>
+                <span class="text-[11px] text-secondary">${world.familyTrees.length}</span>
+              </button>
+
+              <!-- Seção Wiki / Worldbuilding -->
+              <div class="pt-4 pb-1 px-2 flex items-center justify-between">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-secondary">Enciclopédia</span>
+                <button onclick="openTabModal()" class="text-[11px] text-accent hover:underline flex items-center gap-0.5"><i data-lucide="plus" class="w-3.5 h-3.5"></i> Nova Aba</button>
+              </div>
+
+              ${world.tabs.map(tab => {
+                const count = world.entries.filter(e => e.tabId === tab.id).length;
+                const isActive = state.activeTabId === tab.id;
+                return `
+                  <div class="group flex items-center gap-1 rounded-xl transition ${isActive ? 'bg-accent-soft border border-gold-400/30' : 'hover:bg-elevated'}">
+                    <button onclick="selectTab('${tab.id}')" class="flex-1 flex items-center justify-between px-3 py-2 text-sm text-left min-w-0 ${isActive ? 'text-accent font-medium' : 'text-primary'}">
+                      <span class="flex items-center gap-2.5 truncate">
+                        <i data-lucide="${tab.icon || 'folder'}" class="w-4 h-4 shrink-0"></i>
+                        <span class="truncate">${escapeHtml(tab.name)}</span>
+                      </span>
+                      <span class="text-[11px] text-secondary ml-2">${count}</span>
+                    </button>
+                    <div class="flex items-center pr-1.5 opacity-100 sm:opacity-0 group-hover:opacity-100 transition">
+                      <button onclick="openTabModal('${tab.id}')" class="p-1 rounded hover:bg-app text-secondary hover:text-accent"><i data-lucide="pencil" class="w-3 h-3"></i></button>
+                      <button onclick="confirmDeleteTab('${tab.id}')" class="p-1 rounded hover:bg-app text-secondary hover:text-red-400"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </nav>
+
+            <div class="p-3 border-t border-subtle flex items-center justify-between text-[11px] text-secondary">
+              <span id="save-status-text" class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> ${state.saveStatus}</span>
+              <button onclick="exportBackup()" class="hover:text-accent flex items-center gap-1"><i data-lucide="download" class="w-3.5 h-3.5"></i> Backup</button>
+            </div>
+          </aside>
+
+          <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
+            <div class="lg:hidden flex items-center justify-between px-4 h-14 border-b border-subtle bg-surface shrink-0">
+              <button onclick="toggleSidebar(true)" class="p-2 -ml-2 rounded-lg text-primary hover:bg-elevated"><i data-lucide="menu" class="w-5 h-5"></i></button>
+              <span class="font-cinzel text-sm font-bold text-accent truncate">${escapeHtml(world.name)}</span>
+              <button onclick="toggleTheme()" class="p-2 rounded-lg text-accent"><i data-lucide="${state.data.theme === 'dark' ? 'sun' : 'moon'}" class="w-4 h-4"></i></button>
+            </div>
+            <div class="flex-1 overflow-y-auto">${mainContent}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function toggleSidebar(open) { state.sidebarOpen = open; render(); }
+    function exitToWorlds() { state.view = 'worlds'; state.activeWorldId = null; render(); }
+    function handleSearch(val) {
+      state.searchQuery = val;
+      render();
+      const input = document.querySelector('input[placeholder="Buscar fichas..."]');
+      if (input) { input.focus(); input.setSelectionRange(val.length, val.length); }
+    }
+    function selectTab(tabId) {
+      state.activeTabId = tabId;
+      state.activeEntryId = null;
+      state.secretsRevealed = false;
+      state.mapPinMode = false;
+      state.sidebarOpen = false;
+      render();
+    }
+    function jumpToEntry(tabId, entryId) {
+      state.activeTabId = tabId;
+      state.activeEntryId = entryId;
+      state.secretsRevealed = false;
+      state.searchQuery = '';
+      state.sidebarOpen = false;
+      render();
+    }
+
+    /* ==========================================================================
+       11. ABAS PERSONALIZÁVEIS
+       ========================================================================== */
+    function openTabModal(tabId = null) {
+      const world = getActiveWorld();
+      const tab = tabId ? world.tabs.find(t => t.id === tabId) : null;
+      const selectedIcon = tab?.icon || 'sparkles';
+      openModal(`
+        <div class="p-6">
+          <h3 class="font-cinzel text-lg font-bold text-accent mb-4">${tab ? 'Editar Aba' : 'Nova Aba de Worldbuilding'}</h3>
+          <div class="space-y-4">
+            <input id="tab-name-input" type="text" value="${escapeHtml(tab?.name || '')}" placeholder="Ex: Bestiário, Magias, Artefatos..." class="w-full bg-app border border-subtle rounded-xl px-3.5 py-2.5 text-sm text-primary outline-none focus:border-gold-400" />
+            <div id="icon-picker-grid" class="grid grid-cols-7 gap-2 max-h-44 overflow-y-auto p-1">
+              ${AVAILABLE_ICONS.map(ic => `
+                <button type="button" onclick="selectTabIcon(this, '${ic}')" class="p-2.5 rounded-xl border flex items-center justify-center transition ${selectedIcon === ic ? 'bg-accent-soft border-gold-400 text-accent' : 'bg-app border-subtle text-secondary'}">
+                  <i data-lucide="${ic}" class="w-4 h-4"></i>
+                </button>
+              `).join('')}
+            </div>
+            <input type="hidden" id="tab-selected-icon" value="${selectedIcon}" />
+          </div>
+          <div class="flex justify-end gap-2 mt-6">
+            <button onclick="closeModal()" class="px-4 py-2 rounded-xl text-sm text-secondary hover:bg-elevated">Cancelar</button>
+            <button onclick="saveTabModal('${tabId || ''}')" class="px-5 py-2 rounded-xl text-sm font-semibold bg-gold-400 text-stone-950">Salvar</button>
+          </div>
+        </div>
+      `);
+    }
+    function selectTabIcon(btn, ic) {
+      document.querySelectorAll('#icon-picker-grid button').forEach(b => b.className = 'p-2.5 rounded-xl border flex items-center justify-center transition bg-app border-subtle text-secondary');
+      btn.className = 'p-2.5 rounded-xl border flex items-center justify-center transition bg-accent-soft border-gold-400 text-accent';
+      document.getElementById('tab-selected-icon').value = ic;
+    }
+    function saveTabModal(tabId) {
+      const world = getActiveWorld();
+      const name = document.getElementById('tab-name-input').value.trim();
+      const icon = document.getElementById('tab-selected-icon').value;
+      if (!name) return showToast('Informe o nome da aba.', 'error');
+      if (tabId) {
+        const t = world.tabs.find(x => x.id === tabId);
+        if (t) { t.name = name; t.icon = icon; }
+      } else {
+        const newTab = { id: uid('tab'), name, icon, type: 'wiki', suggestedFields: ['Tipo', 'Origem', 'Status'] };
+        world.tabs.push(newTab);
+        state.activeTabId = newTab.id;
+        state.activeEntryId = null;
+      }
+      scheduleSave(); closeModal(); render();
+    }
+    function confirmDeleteTab(tabId) {
+      const world = getActiveWorld();
+      const tab = world.tabs.find(t => t.id === tabId);
+      if (!tab) return;
+      openConfirmModal(`Excluir aba "${tab.name}"?`, 'As fichas dentro desta aba serão removidas.', () => {
+        world.tabs = world.tabs.filter(t => t.id !== tabId);
+        world.entries = world.entries.filter(e => e.tabId !== tabId);
+        if (state.activeTabId === tabId) state.activeTabId = 'books';
+        scheduleSave(); render();
+      });
+    }
+
+    /* ==========================================================================
+       12. MODO LIVRO
+       ========================================================================== */
+    function renderBooksView(world) {
+      const book = getActiveBook();
+      const chapter = getActiveChapter();
+      return `
+        <div class="flex flex-col min-h-full">
+          <div class="bg-surface border-b border-subtle px-4 sm:px-6 pt-3 flex items-center gap-2 overflow-x-auto shrink-0">
+            ${world.books.map(b => {
+              const active = book && b.id === book.id;
+              return `
+                <div onclick="selectBook('${b.id}')" class="flex items-center gap-1.5 px-3.5 py-2 rounded-t-xl border-t border-x text-xs sm:text-sm whitespace-nowrap cursor-pointer ${active ? 'bg-app border-subtle text-accent font-semibold -mb-px' : 'border-transparent text-secondary hover:text-primary'}">
+                  <i data-lucide="book" class="w-3.5 h-3.5"></i><span>${escapeHtml(b.title)}</span>
+                  <button onclick="event.stopPropagation(); openBookModal('${b.id}')" class="ml-1 opacity-60 hover:opacity-100"><i data-lucide="pencil" class="w-3 h-3"></i></button>
+                  ${world.books.length > 1 ? `<button onclick="event.stopPropagation(); confirmDeleteBook('${b.id}')" class="opacity-60 hover:opacity-100 hover:text-red-400"><i data-lucide="x" class="w-3 h-3"></i></button>` : ''}
+                </div>
+              `;
+            }).join('')}
+            <button onclick="openBookModal()" class="px-3 py-1.5 mb-1.5 rounded-lg bg-accent-soft text-accent hover:bg-gold-400 hover:text-stone-950 text-xs font-medium whitespace-nowrap flex items-center gap-1">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> Novo Livro
+            </button>
+          </div>
+
+          ${book ? `
+            <div class="flex-1 flex flex-col xl:flex-row">
+              <div class="w-full xl:w-64 bg-surface/60 border-b xl:border-b-0 xl:border-r border-subtle p-4 shrink-0">
+                <div class="flex items-center justify-between mb-3">
+                  <h3 class="font-cinzel text-xs font-bold uppercase tracking-wider text-accent">Capítulos</h3>
+                  <button onclick="addChapter()" class="text-xs px-2 py-1 rounded-lg bg-accent-soft text-accent flex items-center gap-1"><i data-lucide="plus" class="w-3 h-3"></i> Novo</button>
+                </div>
+                <div class="flex xl:flex-col gap-1.5 overflow-x-auto">
+                  ${book.chapters.map((c, idx) => `
+                    <div onclick="selectChapter('${c.id}')" class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs cursor-pointer shrink-0 xl:shrink ${chapter && c.id === chapter.id ? 'bg-accent-soft text-accent font-semibold border border-gold-400/30' : 'text-primary hover:bg-elevated'}">
+                      <span class="truncate">${idx + 1}. ${escapeHtml(c.title)}</span>
+                      ${book.chapters.length > 1 ? `<button onclick="event.stopPropagation(); confirmDeleteChapter('${c.id}')" class="opacity-60 hover:text-red-400"><i data-lucide="trash-2" class="w-3 h-3"></i></button>` : ''}
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+
+              <div class="flex-1 p-4 sm:p-8 flex justify-center">
+                ${chapter ? `
+                  <div class="w-full max-w-4xl">
+                    ${renderToolbar('book-editor', 'chapter')}
+                    <div class="bg-paper rounded-2xl p-6 sm:p-12 min-h-[68vh] border border-subtle">
+                      <div class="flex items-center justify-between text-[11px] uppercase tracking-[0.2em] text-secondary mb-6 pb-3 border-b border-subtle">
+                        <span class="font-cinzel">${escapeHtml(book.title)}</span>
+                        <span id="chapter-word-count">${countWords(chapter.content)} palavras</span>
+                      </div>
+                      <input type="text" value="${escapeHtml(chapter.title)}" oninput="updateChapterTitle(this.value)" class="w-full bg-transparent font-cinzel text-2xl sm:text-3xl font-bold text-primary outline-none mb-6" />
+                      <div id="book-editor" contenteditable="true" onmouseup="captureSelectionIfInEditor()" onkeyup="captureSelectionIfInEditor()"
+                        oninput="updateChapterContent(this.innerHTML)" data-placeholder="Era uma vez..."
+                        class="rich-editor font-lora text-base sm:text-lg text-primary min-h-[400px]">${chapter.content || ''}</div>
+                      ${renderAttachmentsSection(chapter.attachments || [], 'chapter')}
+                    </div>
+                  </div>
+                ` : ''}
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function selectBook(id) {
+      const b = getActiveWorld().books.find(x => x.id === id);
+      if (b) { state.activeBookId = b.id; state.activeChapterId = b.chapters[0]?.id || null; render(); }
+    }
+    function selectChapter(id) { state.activeChapterId = id; render(); }
+    function addChapter() {
+      const b = getActiveBook();
+      const c = { id: uid('chap'), title: `Capítulo ${b.chapters.length + 1}`, content: '', attachments: [] };
+      b.chapters.push(c); state.activeChapterId = c.id; scheduleSave(); render();
+    }
+    function updateChapterTitle(v) { const c = getActiveChapter(); if (c) { c.title = v; scheduleSave(); } }
+    function updateChapterContent(html) {
+      const c = getActiveChapter();
+      if (c) { c.content = html; const el = document.getElementById('chapter-word-count'); if (el) el.textContent = `${countWords(html)} palavras`; scheduleSave(); }
+    }
+    function confirmDeleteChapter(id) {
+      const b = getActiveBook();
+      openConfirmModal('Excluir capítulo?', 'Esta ação não pode ser desfeita.', () => {
+        b.chapters = b.chapters.filter(c => c.id !== id);
+        state.activeChapterId = b.chapters[0]?.id || null;
+        scheduleSave(); render();
+      });
+    }
+    function openBookModal(bookId = null) {
+      const b = bookId ? getActiveWorld().books.find(x => x.id === bookId) : null;
+      openModal(`
+        <div class="p-6">
+          <h3 class="font-cinzel text-lg font-bold text-accent mb-4">${b ? 'Editar Livro' : 'Novo Livro'}</h3>
+          <input id="book-title-input" type="text" value="${escapeHtml(b?.title || '')}" placeholder="Título do Livro" class="w-full bg-app border border-subtle rounded-xl px-3.5 py-2.5 text-sm text-primary outline-none focus:border-gold-400" />
+          <div class="flex justify-end gap-2 mt-6">
+            <button onclick="closeModal()" class="px-4 py-2 rounded-xl text-sm text-secondary hover:bg-elevated">Cancelar</button>
+            <button onclick="saveBookModal('${bookId || ''}')" class="px-5 py-2 rounded-xl text-sm font-semibold bg-gold-400 text-stone-950">Salvar</button>
+          </div>
+        </div>
+      `);
+    }
+    function saveBookModal(bookId) {
+      const w = getActiveWorld();
+      const title = document.getElementById('book-title-input').value.trim();
+      if (!title) return showToast('Informe o título.', 'error');
+      if (bookId) { const b = w.books.find(x => x.id === bookId); if (b) b.title = title; }
+      else {
+        const nb = { id: uid('book'), title, subtitle: '', chapters: [{ id: uid('chap'), title: 'Capítulo I', content: '', attachments: [] }] };
+        w.books.push(nb); state.activeBookId = nb.id; state.activeChapterId = nb.chapters[0].id;
+      }
+      scheduleSave(); closeModal(); render();
+    }
+    function confirmDeleteBook(id) {
+      const w = getActiveWorld();
+      openConfirmModal('Excluir livro?', 'Todos os capítulos deste livro serão removidos.', () => {
+        w.books = w.books.filter(b => b.id !== id);
+        state.activeBookId = w.books[0]?.id || null;
+        state.activeChapterId = w.books[0]?.chapters[0]?.id || null;
+        scheduleSave(); render();
+      });
+    }
+
+    /* ==========================================================================
+       13. NOVA ABA ESPECÍFICA: LINHA DO TEMPO (TIMELINE)
+       ========================================================================== */
+    function renderTimelineView(world) {
+      const { eras, events } = world.timeline;
+      const q = state.timelineSearch.trim().toLowerCase();
+      const filteredEvents = events.filter(ev => {
+        const matchEra = state.timelineEraFilter === 'all' || ev.eraId === state.timelineEraFilter;
+        const matchQ = !q || ev.title.toLowerCase().includes(q) || (ev.summary || '').toLowerCase().includes(q) || (ev.date || '').toLowerCase().includes(q);
+        return matchEra && matchQ;
+      });
+
+      return `
+        <div class="max-w-5xl mx-auto p-5 sm:p-8 animate-fade">
+          <!-- Cabeçalho -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-5 border-b border-subtle">
+            <div class="flex items-center gap-3.5">
+              <div class="w-11 h-11 rounded-2xl bg-accent-soft border border-gold-400/30 flex items-center justify-center">
+                <i data-lucide="hourglass" class="w-5 h-5 text-accent"></i>
+              </div>
+              <div>
+                <h2 class="font-cinzel text-2xl sm:text-3xl font-bold text-primary">Linha do Tempo</h2>
+                <p class="text-xs text-secondary">Cronologia de eras e acontecimentos marcantes de ${escapeHtml(world.name)}</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="openEraModal()" class="px-3.5 py-2 rounded-xl bg-elevated border border-subtle hover:border-gold-400 text-xs font-medium text-primary flex items-center gap-1.5">
+                <i data-lucide="layers" class="w-3.5 h-3.5 text-accent"></i> Gerenciar Eras
+              </button>
+              <button onclick="openTimelineEventModal()" class="px-4 py-2 rounded-xl bg-gold-400 hover:bg-gold-300 text-stone-950 font-semibold text-xs sm:text-sm flex items-center gap-1.5">
+                <i data-lucide="plus" class="w-4 h-4"></i> Novo Evento
+              </button>
+            </div>
+          </div>
+
+          <!-- Filtros -->
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 mb-8">
+            <div class="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+              <button onclick="state.timelineEraFilter='all'; render();" class="px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition ${state.timelineEraFilter === 'all' ? 'bg-gold-400 text-stone-950' : 'bg-surface border border-subtle text-secondary hover:text-primary'}">Todas as Eras</button>
+              ${eras.map(era => `
+                <button onclick="state.timelineEraFilter='${era.id}'; render();" class="px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition ${state.timelineEraFilter === era.id ? 'bg-gold-400 text-stone-950' : 'bg-surface border border-subtle text-secondary hover:text-primary'}">${escapeHtml(era.name)}</button>
+              `).join('')}
+            </div>
+            <div class="relative sm:ml-auto sm:w-64">
+              <i data-lucide="search" class="w-3.5 h-3.5 text-secondary absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input type="text" value="${escapeHtml(state.timelineSearch)}" oninput="state.timelineSearch=this.value; render();" placeholder="Filtrar eventos..."
+                class="w-full bg-surface border border-subtle rounded-xl pl-8 pr-3 py-1.5 text-xs text-primary outline-none focus:border-gold-400" />
+            </div>
+          </div>
+
+          <!-- Linha do Tempo Vertical -->
+          ${filteredEvents.length === 0 ? `
+            <div class="bg-surface border border-dashed border-subtle rounded-2xl p-12 text-center">
+              <i data-lucide="hourglass" class="w-10 h-10 text-accent/60 mx-auto mb-2"></i>
+              <p class="text-sm text-secondary mb-4">Nenhum evento encontrado nesta seleção.</p>
+              <button onclick="openTimelineEventModal()" class="px-4 py-2 rounded-xl bg-gold-400 text-stone-950 font-semibold text-xs">+ Adicionar Primeiro Evento</button>
+            </div>
+          ` : `
+            <div class="relative pl-6 sm:pl-10 space-y-6 before:content-[''] before:absolute before:left-2.5 sm:before:left-4 before:top-2 before:bottom-2 before:w-0.5 before:bg-gradient-to-b before:from-gold-400 before:via-gold-400/40 before:to-transparent">
+              ${eras.filter(era => state.timelineEraFilter === 'all' || state.timelineEraFilter === era.id).map(era => {
+                const eraEvents = filteredEvents.filter(e => e.eraId === era.id);
+                if (eraEvents.length === 0) return '';
+                return `
+                  <div class="pt-2">
+                    <div class="relative -ml-6 sm:-ml-10 mb-5 flex items-center gap-3">
+                      <div class="w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-gold-400 text-stone-950 flex items-center justify-center shadow-lg shrink-0">
+                        <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                      </div>
+                      <div class="px-3.5 py-1 rounded-full bg-accent-soft border border-gold-400/40">
+                        <span class="font-cinzel text-xs sm:text-sm font-bold text-accent">${escapeHtml(era.name)}</span>
+                        ${era.period ? `<span class="text-[11px] text-secondary ml-2">(${escapeHtml(era.period)})</span>` : ''}
+                      </div>
+                    </div>
+
+                    <div class="space-y-4">
+                      ${eraEvents.map(ev => {
+                        const globalIdx = events.findIndex(x => x.id === ev.id);
+                        const linkedEntries = (ev.linkedEntryIds || []).map(id => world.entries.find(e => e.id === id)).filter(Boolean);
+                        return `
+                          <div class="relative bg-surface border border-subtle hover:border-gold-400/60 rounded-2xl p-5 shadow-sm transition">
+                            <span class="absolute -left-[22px] sm:-left-[31px] top-6 w-3.5 h-3.5 rounded-full border-2 border-stone-950 shadow" style="background:${ev.color || '#d4af37'}"></span>
+
+                            <div class="flex flex-wrap items-start justify-between gap-2 mb-2">
+                              <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-xs font-mono font-semibold px-2.5 py-0.5 rounded-lg bg-elevated border border-subtle text-accent">${escapeHtml(ev.date || 'Sem data')}</span>
+                                ${ev.category ? `<span class="text-[11px] px-2 py-0.5 rounded-full text-white/95 font-medium" style="background:${ev.color || '#d4af37'}33; border:1px solid ${ev.color || '#d4af37'}66; color:${ev.color || '#d4af37'}">${escapeHtml(ev.category)}</span>` : ''}
+                              </div>
+                              <div class="flex items-center gap-1">
+                                <button onclick="moveTimelineEvent(${globalIdx}, -1)" title="Subir" class="p-1.5 rounded-lg hover:bg-elevated text-secondary hover:text-accent"><i data-lucide="chevron-up" class="w-4 h-4"></i></button>
+                                <button onclick="moveTimelineEvent(${globalIdx}, 1)" title="Descer" class="p-1.5 rounded-lg hover:bg-elevated text-secondary hover:text-accent"><i data-lucide="chevron-down" class="w-4 h-4"></i></button>
+                                <button onclick="openTimelineEventModal('${ev.id}')" title="Editar" class="p-1.5 rounded-lg hover:bg-elevated text-secondary hover:text-accent"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                                <button onclick="deleteTimelineEvent('${ev.id}')" title="Excluir" class="p-1.5 rounded-lg hover:bg-red-500/15 text-secondary hover:text-red-400"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                              </div>
+                            </div>
+
+                            <h3 class="font-cinzel text-lg font-bold text-primary mb-1">${escapeHtml(ev.title)}</h3>
+                            ${ev.summary ? `<p class="text-sm text-primary/90 font-lora mb-2">${escapeHtml(ev.summary)}</p>` : ''}
+                            ${ev.description ? `<p class="text-xs text-secondary leading-relaxed mb-3">${escapeHtml(ev.description)}</p>` : ''}
+
+                            ${linkedEntries.length > 0 ? `
+                              <div class="flex flex-wrap items-center gap-1.5 pt-3 border-t border-subtle">
+                                <span class="text-[11px] text-secondary mr-1">Vínculos:</span>
+                                ${linkedEntries.map(ent => `
+                                  <button onclick="jumpToEntry('${ent.tabId}', '${ent.id}')" class="px-2.5 py-1 rounded-lg bg-accent-soft hover:bg-gold-400 hover:text-stone-950 text-accent text-xs font-medium flex items-center gap-1 transition">
+                                    <i data-lucide="link-2" class="w-3 h-3"></i> ${escapeHtml(ent.title)}
+                                  </button>
+                                `).join('')}
+                              </div>
+                            ` : ''}
+                          </div>
+                        `;
+                      }).join('')}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function moveTimelineEvent(index, dir) {
+      const events = getActiveWorld().timeline.events;
+      const target = index + dir;
+      if (target < 0 || target >= events.length) return;
+      [events[index], events[target]] = [events[target], events[index]];
+      scheduleSave();
+      render();
+    }
+
+    function deleteTimelineEvent(evId) {
+      const tl = getActiveWorld().timeline;
+      openConfirmModal('Excluir evento da Linha do Tempo?', 'O evento será removido da cronologia.', () => {
+        tl.events = tl.events.filter(e => e.id !== evId);
+        scheduleSave(); render();
+      });
+    }
+
+    function openEraModal() {
+      const eras = getActiveWorld().timeline.eras;
+      openModal(`
+        <div class="p-6">
+          <h3 class="font-cinzel text-lg font-bold text-accent mb-4">Gerenciar Eras</h3>
+          <div class="space-y-2 mb-4 max-h-52 overflow-y-auto">
+            ${eras.map(era => `
+              <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-app border border-subtle text-xs">
+                <div><p class="font-semibold text-primary">${escapeHtml(era.name)}</p><p class="text-secondary">${escapeHtml(era.period || '')}</p></div>
+                ${eras.length > 1 ? `<button onclick="removeEra('${era.id}')" class="p-1.5 text-red-400 hover:bg-red-500/10 rounded-lg"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}
+              </div>
+            `).join('')}
+          </div>
+          <div class="space-y-2 pt-3 border-t border-subtle">
+            <input id="new-era-name" type="text" placeholder="Nome da nova Era (ex: Era do Eclipse)" class="w-full bg-app border border-subtle rounded-xl px-3 py-2 text-xs text-primary outline-none focus:border-gold-400" />
+            <input id="new-era-period" type="text" placeholder="Período (ex: Ano 1000 — 1500)" class="w-full bg-app border border-subtle rounded-xl px-3 py-2 text-xs text-primary outline-none focus:border-gold-400" />
+            <button onclick="addEra()" class="w-full py-2 rounded-xl bg-gold-400 text-stone-950 font-semibold text-xs">+ Adicionar Era</button>
+          </div>
+          <div class="flex justify-end mt-4"><button onclick="closeModal()" class="px-4 py-1.5 rounded-xl text-xs text-secondary hover:bg-elevated">Fechar</button></div>
+        </div>
+      `);
+    }
+
+    function addEra() {
+      const name = document.getElementById('new-era-name').value.trim();
+      const period = document.getElementById('new-era-period').value.trim();
+      if (!name) return showToast('Informe o nome da Era.', 'error');
+      getActiveWorld().timeline.eras.push({ id: uid('era'), name, period });
+      scheduleSave();
+      openEraModal();
+      render();
+    }
+
+    function removeEra(eraId) {
+      const tl = getActiveWorld().timeline;
+      tl.eras = tl.eras.filter(e => e.id !== eraId);
+      const fallback = tl.eras[0]?.id;
+      tl.events.forEach(ev => { if (ev.eraId === eraId) ev.eraId = fallback; });
+      scheduleSave();
+      openEraModal();
+      render();
+    }
+
+    function openTimelineEventModal(evId = null) {
+      const world = getActiveWorld();
+      const ev = evId ? world.timeline.events.find(e => e.id === evId) : null;
+      const selectedColor = ev?.color || '#d4af37';
+      const linkedIds = ev?.linkedEntryIds || [];
+
+      openModal(`
+        <div class="p-6 max-h-[85vh] overflow-y-auto">
+          <h3 class="font-cinzel text-lg font-bold text-accent mb-4">${ev ? 'Editar Evento' : 'Novo Evento na Linha do Tempo'}</h3>
+          <div class="space-y-3.5">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs text-secondary mb-1">Data / Ano *</label>
+                <input id="ev-date" type="text" value="${escapeHtml(ev?.date || '')}" placeholder="Ex: Ano 904" class="w-full bg-app border border-subtle rounded-xl px-3 py-2 text-xs text-primary outline-none focus:border-gold-400" />
+              </div>
+              <div>
+                <label class="block text-xs text-secondary mb-1">Era</label>
+                <select id="ev-era" class="w-full bg-app border border-subtle rounded-xl px-3 py-2 text-xs text-primary outline-none focus:border-gold-400">
+                  ${world.timeline.eras.map(era => `<option value="${era.id}" ${ev?.eraId === era.id ? 'selected' : ''}>${escapeHtml(era.name)}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs text-secondary mb-1">Título do Evento *</label>
+              <input id="ev-title" type="text" value="${escapeHtml(ev?.title || '')}" placeholder="Ex: A Batalha das Cinzas" class="w-full bg-app border border-subtle rounded-xl px-3 py-2 text-sm text-primary outline-none focus:border-gold-400" />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs text-secondary mb-1">Categoria</label>
+                <input id="ev-cat" type="text" value="${escapeHtml(ev?.category || '')}" placeholder="Guerra, Política, Magia..." class="w-full bg-app border border-subtle rounded-xl px-3 py-2 text-xs text-primary outline-none focus:border-gold-400" />
+              </div>
+              <div>
+                <label class="block text-xs text-secondary mb-1">Cor do Marcador</label>
+                <div class="flex items-center gap-1.5 pt-1" id="ev-color-picker">
+                  ${TIMELINE_COLORS.map(c => `
+                    <button type="button" onclick="selectEvColor(this, '${c.hex}')" class="w-6 h-6 rounded-full border-2 ${selectedColor === c.hex ? 'border-white scale-110' : 'border-transparent'}" style="background:${c.hex}"></button>
+                  `).join('')}
+                </div>
+                <input type="hidden" id="ev-color" value="${selectedColor}" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs text-secondary mb-1">Resumo</label>
+              <input id="ev-summary" type="text" value="${escapeHtml(ev?.summary || '')}" placeholder="Breve resumo exibido no card..." class="w-full bg-app border border-subtle rounded-xl px-3 py-2 text-xs text-primary outline-none focus:border-gold-400" />
+            </div>
+            <div>
+              <label class="block text-xs text-secondary mb-1">Descrição Detalhada</label>
+              <textarea id="ev-desc" rows="3" class="w-full bg-app border border-subtle rounded-xl px-3 py-2 text-xs text-primary outline-none focus:border-gold-400">${escapeHtml(ev?.description || '')}</textarea>
+            </div>
+            <div>
+              <label class="block text-xs text-secondary mb-1">Vincular Fichas da Wiki (Personagens, Locais, Armas...)</label>
+              <div class="max-h-32 overflow-y-auto bg-app border border-subtle rounded-xl p-2 space-y-1">
+                ${world.entries.length === 0 ? `<p class="text-[11px] text-secondary">Nenhuma ficha criada ainda.</p>` : world.entries.map(ent => `
+                  <label class="flex items-center gap-2 text-xs text-primary cursor-pointer hover:bg-elevated px-2 py-1 rounded-lg">
+                    <input type="checkbox" class="ev-link-cb accent-amber-500" value="${ent.id}" ${linkedIds.includes(ent.id) ? 'checked' : ''} />
+                    <span class="truncate">${escapeHtml(ent.title)}</span>
+                  </label>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+          <div class="flex justify-end gap-2 mt-6">
+            <button onclick="closeModal()" class="px-4 py-2 rounded-xl text-sm text-secondary hover:bg-elevated">Cancelar</button>
+            <button onclick="saveTimelineEvent('${evId || ''}')" class="px-5 py-2 rounded-xl text-sm font-semibold bg-gold-400 text-stone-950">Salvar</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function selectEvColor(btn, hex) {
+      document.querySelectorAll('#ev-color-picker button').forEach(b => b.classList.remove('border-white', 'scale-110'));
+      btn.classList.add('border-white', 'scale-110');
+      document.getElementById('ev-color').value = hex;
+    }
+
+    function saveTimelineEvent(evId) {
+      const tl = getActiveWorld().timeline;
+      const title = document.getElementById('ev-title').value.trim();
+      if (!title) return showToast('Informe o título do evento.', 'error');
+      const payload = {
+        eraId: document.getElementById('ev-era').value,
+        date: document.getElementById('ev-date').value.trim(),
+        title,
+        category: document.getElementById('ev-cat').value.trim(),
+        color: document.getElementById('ev-color').value,
+        summary: document.getElementById('ev-summary').value.trim(),
+        description: document.getElementById('ev-desc').value.trim(),
+        linkedEntryIds: Array.from(document.querySelectorAll('.ev-link-cb:checked')).map(cb => cb.value)
+      };
+      if (evId) {
+        const idx = tl.events.findIndex(e => e.id === evId);
+        if (idx >= 0) tl.events[idx] = { ...tl.events[idx], ...payload };
+      } else {
+        tl.events.push({ id: uid('ev'), ...payload });
+      }
+      scheduleSave(); closeModal(); render();
+    }
+
+    /* ==========================================================================
+       14. NOVA ABA ESPECÍFICA: ÁRVORE GENEALÓGICA (INTEGRADA A PERSONAGENS)
+       ========================================================================== */
+    function resolveNodeDisplay(world, node) {
+      const char = node.characterId ? world.entries.find(e => e.id === node.characterId) : null;
+      if (char) {
+        const sub = char.subtitle || (char.infobox?.[0]?.value || 'Personagem');
+        return { name: char.title, subtitle: sub, image: char.image, isLinked: true, char };
+      }
+      return {
+        name: node.customName || 'Sem Nome',
+        subtitle: node.customSubtitle || 'Membro sem ficha',
+        image: node.customImage || makeSvgAvatar((node.customName || '?').slice(0, 2).toUpperCase(), '#26211c', '#3d332a', '#a49888'),
+        isLinked: false,
+        char: null
+      };
+    }
+
+    function renderFamilyTreeView(world) {
+      const tree = getActiveTree();
+      const nodes = tree ? tree.nodes : [];
+      const selectedNode = nodes.find(n => n.id === state.selectedTreeNodeId) || null;
+      const CARD_W = 190;
+      const CARD_H = 88;
+
+      // Calcula linhas SVG (cônjuges + pais -> filhos)
+      const spouseLines = [];
+      const drawnSpousePairs = new Set();
+      nodes.forEach(n => {
+        (n.spouseIds || []).forEach(sid => {
+          const pairKey = [n.id, sid].sort().join('--');
+          if (drawnSpousePairs.has(pairKey)) return;
+          const sp = nodes.find(x => x.id === sid);
+          if (!sp) return;
+          drawnSpousePairs.add(pairKey);
+          const x1 = n.x + CARD_W / 2, y1 = n.y + CARD_H / 2;
+          const x2 = sp.x + CARD_W / 2, y2 = sp.y + CARD_H / 2;
+          spouseLines.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#d4af37" stroke-width="2.5" stroke-dasharray="6 4" />`);
+        });
+      });
+
+      const parentLines = [];
+      nodes.forEach(child => {
+        const parents = (child.parentIds || []).map(pid => nodes.find(x => x.id === pid)).filter(Boolean);
+        if (parents.length === 0) return;
+        const cx = child.x + CARD_W / 2;
+        const cy = child.y;
+        // Se houver 2 pais, sai do ponto médio entre eles; senão, sai do pai único
+        const px = parents.reduce((acc, p) => acc + (p.x + CARD_W / 2), 0) / parents.length;
+        const py = parents.reduce((acc, p) => acc + (p.y + CARD_H), 0) / parents.length;
+        const midY = py + (cy - py) * 0.5;
+        parentLines.push(`<path d="M ${px} ${py} C ${px} ${midY}, ${cx} ${midY}, ${cx} ${cy}" fill="none" stroke="#a49888" stroke-width="2" />`);
+      });
+
+      return `
+        <div class="flex flex-col h-full min-h-[calc(100vh-3.5rem)]">
+          <!-- Barra Superior de Árvores e Controles -->
+          <div class="bg-surface border-b border-subtle px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 shrink-0">
+            <div class="flex items-center gap-2 overflow-x-auto">
+              ${world.familyTrees.map(t => `
+                <button onclick="selectFamilyTree('${t.id}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition flex items-center gap-1.5 ${tree && t.id === tree.id ? 'bg-gold-400 text-stone-950' : 'bg-elevated text-secondary hover:text-primary'}">
+                  <i data-lucide="git-fork" class="w-3.5 h-3.5"></i> ${escapeHtml(t.name)}
+                </button>
+              `).join('')}
+              <button onclick="openNewTreeModal()" class="px-2.5 py-1.5 rounded-xl bg-accent-soft text-accent text-xs font-medium hover:bg-gold-400 hover:text-stone-950 whitespace-nowrap">+ Nova Árvore</button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="openAddTreeMemberModal()" class="px-3.5 py-1.5 rounded-xl bg-gold-400 hover:bg-gold-300 text-stone-950 font-semibold text-xs flex items-center gap-1.5">
+                <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> Adicionar Membro
+              </button>
+              <button onclick="autoOrganizeTree()" title="Auto-Organizar Gerações" class="px-3 py-1.5 rounded-xl bg-elevated border border-subtle hover:border-gold-400 text-xs text-primary flex items-center gap-1.5">
+                <i data-lucide="layout-grid" class="w-3.5 h-3.5 text-accent"></i> Auto-Organizar
+              </button>
+              <div class="flex items-center bg-elevated border border-subtle rounded-xl overflow-hidden text-xs">
+                <button onclick="changeTreeZoom(-0.1)" class="px-2.5 py-1.5 hover:bg-accent-soft text-primary">-</button>
+                <span class="px-2 text-[11px] text-secondary">${Math.round(state.treeZoom * 100)}%</span>
+                <button onclick="changeTreeZoom(0.1)" class="px-2.5 py-1.5 hover:bg-accent-soft text-primary">+</button>
+                <button onclick="state.treeZoom=1; render();" title="Resetar Zoom" class="px-2 py-1.5 border-l border-subtle hover:bg-accent-soft text-accent"><i data-lucide="maximize-2" class="w-3 h-3"></i></button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Canvas Interativo + Painel Lateral de Detalhes -->
+          <div class="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+            <div id="tree-viewport" class="flex-1 overflow-auto tree-canvas-bg relative min-h-[500px]">
+              <div id="tree-stage" class="relative origin-top-left" style="width: 1600px; height: 1000px; transform: scale(${state.treeZoom});">
+                <!-- Linhas SVG -->
+                <svg class="absolute inset-0 w-full h-full pointer-events-none">
+                  ${parentLines.join('')}
+                  ${spouseLines.join('')}
+                </svg>
+
+                <!-- Cartões Arrastáveis -->
+                ${nodes.map(node => {
+                  const info = resolveNodeDisplay(world, node);
+                  const isSel = state.selectedTreeNodeId === node.id;
+                  return `
+                    <div data-node-id="${node.id}"
+                      onmousedown="startDragTreeNode(event, '${node.id}')"
+                      onclick="selectTreeNode('${node.id}')"
+                      style="left:${node.x}px; top:${node.y}px; width:${CARD_W}px; height:${CARD_H}px;"
+                      class="absolute select-none cursor-grab active:cursor-grabbing bg-surface border-2 ${isSel ? 'border-gold-400 shadow-xl shadow-amber-900/30' : 'border-subtle hover:border-gold-400/60'} rounded-2xl p-2.5 flex items-center gap-2.5 transition-shadow">
+                      <img src="${info.image}" alt="${escapeHtml(info.name)}" onerror="this.src='${makeSvgAvatar('?', '#222', '#444')}'" class="w-12 h-12 rounded-xl object-cover border border-subtle shrink-0" />
+                      <div class="min-w-0 flex-1">
+                        <p class="font-cinzel text-xs font-bold text-primary truncate">${escapeHtml(info.name)}</p>
+                        <p class="text-[10px] text-secondary truncate">${escapeHtml(info.subtitle)}</p>
+                        <span class="inline-flex items-center gap-1 mt-1 text-[10px] ${info.isLinked ? 'text-accent' : 'text-secondary'}">
+                          <i data-lucide="${info.isLinked ? 'link-2' : 'user'}" class="w-2.5 h-2.5"></i>
+                          ${info.isLinked ? 'Ficha vinculada' : `Geração ${node.generation + 1}`}
+                        </span>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <!-- Painel de Detalhes do Membro Selecionado -->
+            ${selectedNode ? renderTreeNodeInspector(world, tree, selectedNode) : `
+              <div class="w-full lg:w-72 bg-surface border-t lg:border-t-0 lg:border-l border-subtle p-5 text-center flex flex-col items-center justify-center shrink-0">
+                <i data-lucide="mouse-pointer-click" class="w-7 h-7 text-accent/50 mb-2"></i>
+                <p class="text-xs text-secondary">Clique em um membro na árvore para editar relações (Pais, Cônjuge, Filhos) ou abrir sua ficha em Personagens. Arraste os cartões para reposicioná-los.</p>
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderTreeNodeInspector(world, tree, node) {
+      const info = resolveNodeDisplay(world, node);
+      const otherNodes = tree.nodes.filter(n => n.id !== node.id);
+
+      return `
+        <aside class="w-full lg:w-80 bg-surface border-t lg:border-t-0 lg:border-l border-subtle p-5 overflow-y-auto shrink-0 animate-fade">
+          <div class="flex items-center justify-between mb-4">
+            <h4 class="font-cinzel text-sm font-bold text-accent">Detalhes do Membro</h4>
+            <button onclick="state.selectedTreeNodeId=null; render();" class="p-1 rounded-lg hover:bg-elevated text-secondary"><i data-lucide="x" class="w-4 h-4"></i></button>
+          </div>
+
+          <div class="flex items-center gap-3 mb-4 pb-4 border-b border-subtle">
+            <img src="${info.image}" class="w-14 h-14 rounded-xl object-cover border border-subtle" />
+            <div class="min-w-0">
+              <p class="font-cinzel text-base font-bold text-primary truncate">${escapeHtml(info.name)}</p>
+              <p class="text-xs text-secondary truncate">${escapeHtml(info.subtitle)}</p>
+            </div>
+          </div>
+
+          <!-- Ação de Integração com Personagens -->
+          <div class="mb-5">
+            ${info.isLinked ? `
+              <button onclick="jumpToEntry('${info.char.tabId}', '${info.char.id}')" class="w-full py-2.5 px-3 rounded-xl bg-gold-400 hover:bg-gold-300 text-stone-950 font-semibold text-xs flex items-center justify-center gap-1.5 transition">
+                <i data-lucide="external-link" class="w-3.5 h-3.5"></i> Abrir Ficha em Personagens
+              </button>
+            ` : `
+              <button onclick="createCharacterFromTreeNode('${node.id}')" class="w-full py-2.5 px-3 rounded-xl bg-accent-soft border border-gold-400/40 hover:bg-gold-400 hover:text-stone-950 text-accent font-semibold text-xs flex items-center justify-center gap-1.5 transition">
+                <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> Criar Ficha em Personagens
+              </button>
+            `}
+          </div>
+
+          <!-- Geração -->
+          <div class="mb-4">
+            <label class="block text-xs font-medium text-secondary mb-1">Geração (Nível Hierárquico)</label>
+            <input type="number" min="0" max="15" value="${node.generation}" onchange="updateNodeGeneration('${node.id}', this.value)"
+              class="w-full bg-app border border-subtle rounded-xl px-3 py-1.5 text-xs text-primary outline-none focus:border-gold-400" />
+          </div>
+
+          <!-- Relações: Pais -->
+          <div class="mb-4">
+            <label class="block text-xs font-medium text-secondary mb-1.5">Pais (Pai / Mãe)</label>
+            <div class="max-h-28 overflow-y-auto bg-app border border-subtle rounded-xl p-2 space-y-1">
+              ${otherNodes.length === 0 ? `<p class="text-[11px] text-secondary">Adicione outros membros primeiro.</p>` : otherNodes.map(other => {
+                const oInfo = resolveNodeDisplay(world, other);
+                const checked = (node.parentIds || []).includes(other.id);
+                return `
+                  <label class="flex items-center gap-2 text-xs text-primary cursor-pointer hover:bg-elevated px-2 py-1 rounded-lg">
+                    <input type="checkbox" class="accent-amber-500" ${checked ? 'checked' : ''} onchange="toggleNodeRelation('${node.id}', '${other.id}', 'parent', this.checked)" />
+                    <span class="truncate">${escapeHtml(oInfo.name)}</span>
+                  </label>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- Relações: Cônjuge / Parceiro(a) -->
+          <div class="mb-5">
+            <label class="block text-xs font-medium text-secondary mb-1.5">Cônjuge / Parceiro(a)</label>
+            <div class="max-h-28 overflow-y-auto bg-app border border-subtle rounded-xl p-2 space-y-1">
+              ${otherNodes.length === 0 ? `<p class="text-[11px] text-secondary">Adicione outros membros primeiro.</p>` : otherNodes.map(other => {
+                const oInfo = resolveNodeDisplay(world, other);
+                const checked = (node.spouseIds || []).includes(other.id);
+                return `
+                  <label class="flex items-center gap-2 text-xs text-primary cursor-pointer hover:bg-elevated px-2 py-1 rounded-lg">
+                    <input type="checkbox" class="accent-amber-500" ${checked ? 'checked' : ''} onchange="toggleNodeRelation('${node.id}', '${other.id}', 'spouse', this.checked)" />
+                    <span class="truncate">${escapeHtml(oInfo.name)}</span>
+                  </label>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <button onclick="removeTreeNode('${node.id}')" class="w-full py-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 text-xs font-medium flex items-center justify-center gap-1.5">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Remover da Árvore
+          </button>
+        </aside>
+      `;
+    }
+
+    function selectFamilyTree(treeId) {
+      state.activeTreeId = treeId;
+      state.selectedTreeNodeId = null;
+      render();
+    }
+    function selectTreeNode(nodeId) {
+      state.selectedTreeNodeId = nodeId;
+      render();
+    }
+    function changeTreeZoom(delta) {
+      state.treeZoom = Math.min(1.5, Math.max(0.5, +(state.treeZoom + delta).toFixed(2)));
+      render();
+    }
+
+    // Arrastar Cartões na Árvore Genealógica
+    let dragState = null;
+    function startDragTreeNode(e, nodeId) {
+      if (e.button !== 0) return;
+      const tree = getActiveTree();
+      const node = tree?.nodes.find(n => n.id === nodeId);
+      if (!node) return;
+      dragState = { node, startX: e.clientX, startY: e.clientY, origX: node.x, origY: node.y, moved: false };
+      window.addEventListener('mousemove', onDragTreeNode);
+      window.addEventListener('mouseup', stopDragTreeNode);
+    }
+    function onDragTreeNode(e) {
+      if (!dragState) return;
+      const dx = (e.clientX - dragState.startX) / state.treeZoom;
+      const dy = (e.clientY - dragState.startY) / state.treeZoom;
+      if (Math.abs(dx) > 3 || Math.abs(dy) > 3) dragState.moved = true;
+      dragState.node.x = Math.max(10, Math.round(dragState.origX + dx));
+      dragState.node.y = Math.max(10, Math.round(dragState.origY + dy));
+      render();
+    }
+    function stopDragTreeNode() {
+      window.removeEventListener('mousemove', onDragTreeNode);
+      window.removeEventListener('mouseup', stopDragTreeNode);
+      if (dragState?.moved) scheduleSave();
+      dragState = null;
+    }
+
+    function autoOrganizeTree() {
+      const tree = getActiveTree();
+      if (!tree) return;
+      const byGen = {};
+      tree.nodes.forEach(n => {
+        const g = Number(n.generation) || 0;
+        byGen[g] = byGen[g] || [];
+        byGen[g].push(n);
+      });
+      Object.keys(byGen).sort((a, b) => a - b).forEach((g, rowIdx) => {
+        const row = byGen[g];
+        row.forEach((node, colIdx) => {
+          node.x = 80 + colIdx * 240;
+          node.y = 60 + rowIdx * 200;
+        });
+      });
+      scheduleSave();
+      render();
+      showToast('Gerações auto-organizadas!');
+    }
+
+    function openNewTreeModal() {
+      openModal(`
+        <div class="p-6">
+          <h3 class="font-cinzel text-lg font-bold text-accent mb-4">Nova Árvore Genealógica</h3>
+          <input id="new-tree-name" type="text" placeholder="Ex: Linhagem Real de Solaria" class="w-full bg-app border border-subtle rounded-xl px-3.5 py-2.5 text-sm text-primary outline-none focus:border-gold-400" />
+          <div class="flex justify-end gap-2 mt-6">
+            <button onclick="closeModal()" class="px-4 py-2 rounded-xl text-sm text-secondary hover:bg-elevated">Cancelar</button>
+            <button onclick="saveNewTree()" class="px-5 py-2 rounded-xl text-sm font-semibold bg-gold-400 text-stone-950">Criar</button>
+          </div>
+        </div>
+      `);
+    }
+    function saveNewTree() {
+      const name = document.getElementById('new-tree-name').value.trim();
+      if (!name) return showToast('Informe o nome da árvore.', 'error');
+      const nt = { id: uid('tree'), name, description: '', nodes: [] };
+      getActiveWorld().familyTrees.push(nt);
+      state.activeTreeId = nt.id;
+      state.selectedTreeNodeId = null;
+      scheduleSave(); closeModal(); render();
+    }
+
+    function openAddTreeMemberModal() {
+      const world = getActiveWorld();
+      const chars = getWorldCharacters(world);
+      openModal(`
+        <div class="p-6 max-h-[85vh] overflow-y-auto">
+          <h3 class="font-cinzel text-lg font-bold text-accent mb-4">Adicionar Membro à Árvore</h3>
+
+          <!-- Seção 1: Vincular Personagem Existente -->
+          <div class="mb-5">
+            <label class="block text-xs font-semibold text-primary mb-2">1. Selecionar da aba "Personagens"</label>
+            <input type="text" oninput="filterCharPicker(this.value)" placeholder="Pesquisar personagem..." class="w-full bg-app border border-subtle rounded-xl px-3 py-1.5 text-xs text-primary outline-none focus:border-gold-400 mb-2" />
+            <div id="char-picker-list" class="max-h-40 overflow-y-auto space-y-1.5 bg-app border border-subtle rounded-xl p-2">
+              ${chars.length === 0 ? `<p class="text-xs text-secondary p-2">Nenhum personagem criado na aba Personagens ainda.</p>` : chars.map(c => `
+                <button type="button" data-char-name="${escapeHtml(c.title.toLowerCase())}" onclick="addExistingCharToTree('${c.id}')"
+                  class="char-pick-item w-full flex items-center gap-2.5 p-2 rounded-xl hover:bg-accent-soft text-left transition">
+                  <img src="${c.image || makeSvgAvatar(c.title.slice(0,2).toUpperCase(), '#222', '#444')}" class="w-9 h-9 rounded-lg object-cover border border-subtle shrink-0" />
+                  <div class="min-w-0 flex-1">
+                    <p class="text-xs font-semibold text-primary truncate">${escapeHtml(c.title)}</p>
+                    <p class="text-[11px] text-secondary truncate">${escapeHtml(c.subtitle || 'Personagem')}</p>
+                  </div>
+                  <span class="text-[11px] text-accent font-medium">+ Incluir</span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Seção 2: Membro Rápido (sem ficha ainda) -->
+          <div class="pt-4 border-t border-subtle space-y-2.5">
+            <label class="block text-xs font-semibold text-primary">2. Ou adicionar membro rápido (ex: ancestral distante)</label>
+            <input id="quick-member-name" type="text" placeholder="Nome do membro" class="w-full bg-app border border-subtle rounded-xl px-3 py-2 text-xs text-primary outline-none focus:border-gold-400" />
+            <input id="quick-member-sub" type="text" placeholder="Título / Papel (opcional)" class="w-full bg-app border border-subtle rounded-xl px-3 py-2 text-xs text-primary outline-none focus:border-gold-400" />
+            <button onclick="addQuickMemberToTree()" class="w-full py-2 rounded-xl bg-elevated border border-subtle hover:border-gold-400 text-xs font-semibold text-accent">+ Adicionar Membro Rápido</button>
+          </div>
+
+          <div class="flex justify-end mt-5"><button onclick="closeModal()" class="px-4 py-1.5 rounded-xl text-xs text-secondary hover:bg-elevated">Fechar</button></div>
+        </div>
+      `);
+    }
+
+    function filterCharPicker(q) {
+      const term = q.trim().toLowerCase();
+      document.querySelectorAll('.char-pick-item').forEach(el => {
+        el.style.display = el.dataset.charName.includes(term) ? 'flex' : 'none';
+      });
+    }
+
+    function addExistingCharToTree(charId) {
+      const tree = getActiveTree();
+      if (!tree) return;
+      const offset = (tree.nodes.length % 5) * 40;
+      const newNode = { id: uid('node'), characterId: charId, customName: '', customSubtitle: '', customImage: '', generation: 0, x: 120 + offset, y: 80 + offset, spouseIds: [], parentIds: [] };
+      tree.nodes.push(newNode);
+      state.selectedTreeNodeId = newNode.id;
+      scheduleSave(); closeModal(); render();
+      showToast('Personagem adicionado à árvore!');
+    }
+
+    function addQuickMemberToTree() {
+      const name = document.getElementById('quick-member-name').value.trim();
+      const sub = document.getElementById('quick-member-sub').value.trim();
+      if (!name) return showToast('Informe o nome do membro.', 'error');
+      const tree = getActiveTree();
+      const offset = (tree.nodes.length % 5) * 40;
+      const newNode = { id: uid('node'), characterId: null, customName: name, customSubtitle: sub, customImage: '', generation: 0, x: 120 + offset, y: 80 + offset, spouseIds: [], parentIds: [] };
+      tree.nodes.push(newNode);
+      state.selectedTreeNodeId = newNode.id;
+      scheduleSave(); closeModal(); render();
+    }
+
+    function createCharacterFromTreeNode(nodeId) {
+      const world = getActiveWorld();
+      const tree = getActiveTree();
+      const node = tree?.nodes.find(n => n.id === nodeId);
+      if (!node) return;
+      const charTabId = getCharactersTabId(world);
+      const newChar = {
+        id: uid('entry'),
+        tabId: charTabId,
+        title: node.customName || 'Novo Personagem',
+        subtitle: node.customSubtitle || '',
+        tags: tree.name,
+        image: makeSvgAvatar((node.customName || 'NP').slice(0, 2).toUpperCase(), '#261e18', '#4f3b2a', '#d4af37'),
+        imageCaption: '',
+        content: `<p>Ficha criada a partir da árvore genealógica <strong>${escapeHtml(tree.name)}</strong>.</p>`,
+        secrets: '',
+        infobox: [{ id: uid('f'), label: 'Família / Linhagem', value: tree.name }],
+        attachments: [],
+        mapPins: []
+      };
+      world.entries.unshift(newChar);
+      node.characterId = newChar.id;
+      scheduleSave();
+      render();
+      showToast(`Ficha de "${newChar.title}" criada em Personagens e vinculada!`);
+    }
+
+    function updateNodeGeneration(nodeId, val) {
+      const node = getActiveTree()?.nodes.find(n => n.id === nodeId);
+      if (node) { node.generation = Math.max(0, parseInt(val, 10) || 0); scheduleSave(); render(); }
+    }
+
+    function toggleNodeRelation(nodeId, otherId, type, isChecked) {
+      const tree = getActiveTree();
+      const node = tree.nodes.find(n => n.id === nodeId);
+      const other = tree.nodes.find(n => n.id === otherId);
+      if (!node || !other) return;
+      if (type === 'parent') {
+        node.parentIds = node.parentIds || [];
+        if (isChecked && !node.parentIds.includes(otherId)) node.parentIds.push(otherId);
+        if (!isChecked) node.parentIds = node.parentIds.filter(id => id !== otherId);
+      } else if (type === 'spouse') {
+        node.spouseIds = node.spouseIds || [];
+        other.spouseIds = other.spouseIds || [];
+        if (isChecked) {
+          if (!node.spouseIds.includes(otherId)) node.spouseIds.push(otherId);
+          if (!other.spouseIds.includes(nodeId)) other.spouseIds.push(nodeId);
+        } else {
+          node.spouseIds = node.spouseIds.filter(id => id !== otherId);
+          other.spouseIds = other.spouseIds.filter(id => id !== nodeId);
+        }
+      }
+      scheduleSave(); render();
+    }
+
+    function removeTreeNode(nodeId) {
+      const tree = getActiveTree();
+      tree.nodes = tree.nodes.filter(n => n.id !== nodeId);
+      tree.nodes.forEach(n => {
+        n.parentIds = (n.parentIds || []).filter(id => id !== nodeId);
+        n.spouseIds = (n.spouseIds || []).filter(id => id !== nodeId);
+      });
+      state.selectedTreeNodeId = null;
+      scheduleSave(); render();
+    }
+
+    /* ==========================================================================
+       15. ABAS DE WIKI (GRADE, ARTIGO, INFOBOX, SEGREDOS E MAPA)
+       ========================================================================== */
+    function renderWikiView(world) {
+      const tab = getActiveTab();
+      if (!tab) return '';
+      if (state.activeEntryId) return renderWikiArticle(world, tab, getActiveEntry());
+
+      const entries = world.entries.filter(e => e.tabId === tab.id);
+      return `
+        <div class="max-w-6xl mx-auto p-5 sm:p-8">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 pb-5 border-b border-subtle">
+            <div class="flex items-center gap-3.5">
+              <div class="w-11 h-11 rounded-2xl bg-accent-soft border border-gold-400/30 flex items-center justify-center"><i data-lucide="${tab.icon || 'folder'}" class="w-5 h-5 text-accent"></i></div>
+              <div>
+                <h2 class="font-cinzel text-2xl sm:text-3xl font-bold text-primary">${escapeHtml(tab.name)}</h2>
+                <p class="text-xs text-secondary">${entries.length} registros</p>
+              </div>
+            </div>
+            <button onclick="createNewEntry('${tab.id}')" class="px-4 py-2.5 rounded-xl bg-gold-400 hover:bg-gold-300 text-stone-950 font-semibold text-sm flex items-center gap-2"><i data-lucide="plus" class="w-4 h-4"></i> Novo Registro</button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            ${entries.map(e => `
+              <div onclick="openEntry('${e.id}')" class="group bg-surface border border-subtle hover:border-gold-400/70 rounded-2xl overflow-hidden cursor-pointer transition-all hover:-translate-y-0.5 flex flex-col">
+                <div class="h-40 bg-elevated relative overflow-hidden">
+                  ${e.image ? `<img src="${e.image}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />` : `<div class="w-full h-full flex items-center justify-center text-accent/40"><i data-lucide="${tab.icon || 'image'}" class="w-10 h-10"></i></div>`}
+                  <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent"></div>
+                  <h3 class="absolute bottom-3 left-4 right-4 font-cinzel text-lg font-bold text-white truncate">${escapeHtml(e.title)}</h3>
+                </div>
+                <div class="p-4 flex-1 flex flex-col justify-between">
+                  <div>
+                    ${e.subtitle ? `<p class="text-xs font-medium text-accent mb-1 truncate">${escapeHtml(e.subtitle)}</p>` : ''}
+                    <p class="text-xs text-secondary line-clamp-2">${escapeHtml(stripHtml(e.content) || 'Clique para editar...')}</p>
+                  </div>
+                  <div class="mt-3 pt-2 border-t border-subtle flex justify-between text-[11px] text-secondary">
+                    <span>${(e.infobox || []).length} campos</span><span class="text-accent">Abrir →</span>
+                  </div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function createNewEntry(tabId) {
+      const world = getActiveWorld();
+      const tab = world.tabs.find(t => t.id === tabId);
+      const entry = {
+        id: uid('entry'), tabId, title: `Novo registro de ${tab?.name || 'Wiki'}`, subtitle: '', tags: '', image: '', imageCaption: '', content: '', secrets: '',
+        infobox: (tab?.suggestedFields || ['Tipo', 'Status']).map(l => ({ id: uid('f'), label: l, value: '' })),
+        attachments: [], mapPins: []
+      };
+      world.entries.unshift(entry);
+      state.activeEntryId = entry.id; state.secretsRevealed = false;
+      scheduleSave(); render();
+    }
+    function openEntry(id) { state.activeEntryId = id; state.secretsRevealed = false; state.mapPinMode = false; render(); }
+
+    function renderWikiArticle(world, tab, entry) {
+      if (!entry) return '';
+      const isMapTab = tab.type === 'map' || tab.icon === 'map' || tab.name.toLowerCase().includes('mapa');
+      return `
+        <div class="max-w-7xl mx-auto p-4 sm:p-8 animate-fade">
+          <div class="flex items-center justify-between mb-6">
+            <button onclick="state.activeEntryId=null; render();" class="text-xs sm:text-sm font-medium text-secondary hover:text-accent flex items-center gap-1.5"><i data-lucide="arrow-left" class="w-4 h-4"></i> Voltar para ${escapeHtml(tab.name)}</button>
+            <button onclick="confirmDeleteEntry('${entry.id}')" class="text-xs px-3 py-1.5 rounded-xl bg-red-500/10 text-red-400 hover:bg-red-500/20 flex items-center gap-1.5"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Excluir</button>
+          </div>
+
+          ${isMapTab ? renderInteractiveMapSection(world, entry) : ''}
+
+          <div class="flex flex-col-reverse lg:flex-row gap-8 items-start">
+            <div class="w-full lg:w-[68%] space-y-6">
+              <div class="bg-surface border border-subtle rounded-2xl p-5 sm:p-7">
+                <input type="text" value="${escapeHtml(entry.title)}" oninput="updateEntryField('title', this.value)" class="w-full bg-transparent font-cinzel text-2xl sm:text-3xl font-bold text-primary outline-none mb-1.5" />
+                <input type="text" value="${escapeHtml(entry.subtitle || '')}" oninput="updateEntryField('subtitle', this.value)" placeholder="Subtítulo..." class="w-full bg-transparent text-sm text-accent font-medium outline-none mb-2" />
+                <input type="text" value="${escapeHtml(entry.tags || '')}" oninput="updateEntryField('tags', this.value)" placeholder="Tags separadas por vírgula..." class="w-full bg-transparent text-xs text-secondary outline-none" />
+              </div>
+
+              <div class="bg-paper border border-subtle rounded-2xl p-5 sm:p-8">
+                ${renderToolbar('wiki-main-editor', 'entry')}
+                <div id="wiki-main-editor" contenteditable="true" onmouseup="captureSelectionIfInEditor()" onkeyup="captureSelectionIfInEditor()"
+                  oninput="updateEntryField('content', this.innerHTML)" data-placeholder="Escreva a história e os detalhes..."
+                  class="rich-editor font-lora text-base text-primary min-h-[280px]">${entry.content || ''}</div>
+                ${renderAttachmentsSection(entry.attachments || [], 'entry')}
+              </div>
+
+              <!-- Sub-aba Ocultável: Segredos -->
+              <div class="bg-surface border border-gold-400/35 rounded-2xl overflow-hidden shadow-md">
+                <div class="p-4 sm:px-6 bg-accent-soft flex flex-wrap items-center justify-between gap-3">
+                  <div class="flex items-center gap-2.5">
+                    <i data-lucide="${state.secretsRevealed ? 'eye' : 'lock'}" class="w-4 h-4 text-accent"></i>
+                    <div>
+                      <h3 class="font-cinzel text-sm font-bold text-primary">Segredos & Planejamento</h3>
+                      <p class="text-[11px] text-secondary">Anotações ocultas para o autor</p>
+                    </div>
+                  </div>
+                  <button onclick="state.secretsRevealed=!state.secretsRevealed; render();" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 ${state.secretsRevealed ? 'bg-elevated text-primary border border-subtle' : 'bg-gold-400 text-stone-950'}">
+                    <i data-lucide="${state.secretsRevealed ? 'eye-off' : 'eye'}" class="w-3.5 h-3.5"></i> ${state.secretsRevealed ? 'Ocultar' : 'Revelar Segredos'}
+                  </button>
+                </div>
+                ${!state.secretsRevealed ? `
+                  <div onclick="state.secretsRevealed=true; render();" class="p-7 text-center cursor-pointer hover:bg-elevated/40">
+                    <p class="text-xs text-secondary">Conteúdo oculto — clique para revelar.</p>
+                  </div>
+                ` : `
+                  <div class="p-5 animate-fade">
+                    ${renderToolbar('wiki-secrets-editor', null)}
+                    <div id="wiki-secrets-editor" contenteditable="true" onmouseup="captureSelectionIfInEditor()" onkeyup="captureSelectionIfInEditor()"
+                      oninput="updateEntryField('secrets', this.innerHTML)" data-placeholder="Escreva segredos e reviravoltas..."
+                      class="rich-editor font-lora text-sm sm:text-base text-primary min-h-[150px] bg-app/50 border border-subtle rounded-xl p-4">${entry.secrets || ''}</div>
+                  </div>
+                `}
+              </div>
+            </div>
+
+            <!-- Infobox Estilo Fandom -->
+            <aside class="w-full lg:w-[32%] bg-surface border border-subtle rounded-2xl overflow-hidden shadow-lg lg:sticky lg:top-6">
+              <div class="px-4 py-3.5 bg-gradient-to-r from-amber-900/60 via-amber-800/40 to-amber-900/60 border-b border-gold-400/30 text-center">
+                <h3 class="font-cinzel text-base font-bold text-primary truncate">${escapeHtml(entry.title)}</h3>
+                <p class="text-[11px] text-accent">${escapeHtml(tab.name)}</p>
+              </div>
+              <div class="p-4 border-b border-subtle">
+                <div class="relative rounded-xl overflow-hidden bg-elevated border border-subtle aspect-[4/3] flex items-center justify-center">
+                  ${entry.image ? `<img src="${entry.image}" class="w-full h-full object-cover" />` : `<i data-lucide="image" class="w-8 h-8 text-secondary opacity-40"></i>`}
+                  <button onclick="openEntryImageModal()" class="absolute bottom-2 right-2 px-2.5 py-1.5 rounded-lg bg-black/75 text-white text-xs flex items-center gap-1"><i data-lucide="camera" class="w-3.5 h-3.5 text-gold-400"></i> Imagem</button>
+                </div>
+                <input type="text" value="${escapeHtml(entry.imageCaption || '')}" oninput="updateEntryField('imageCaption', this.value)" placeholder="Legenda..." class="w-full mt-2 bg-transparent text-center text-xs italic text-secondary outline-none" />
+              </div>
+              <div class="p-4 space-y-2">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-[11px] font-semibold uppercase text-accent">Infobox</span>
+                  <button onclick="addInfoboxField()" class="text-xs text-accent hover:underline">+ Campo</button>
+                </div>
+                ${(entry.infobox || []).map(f => `
+                  <div class="flex items-center gap-1.5 bg-app/60 border border-subtle rounded-xl p-2">
+                    <input type="text" value="${escapeHtml(f.label)}" oninput="updateInfoboxField('${f.id}', 'label', this.value)" class="w-2/5 bg-transparent text-xs font-semibold text-accent outline-none" />
+                    <input type="text" value="${escapeHtml(f.value)}" oninput="updateInfoboxField('${f.id}', 'value', this.value)" class="w-3/5 bg-transparent text-xs text-primary outline-none border-l border-subtle pl-2" />
+                    <button onclick="removeInfoboxField('${f.id}')" class="text-secondary hover:text-red-400"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+                  </div>
+                `).join('')}
+              </div>
+            </aside>
+          </div>
+        </div>
+      `;
+    }
+
+    function updateEntryField(f, v) { const e = getActiveEntry(); if (e) { e[f] = v; scheduleSave(); } }
+    function addInfoboxField() { const e = getActiveEntry(); if (e) { e.infobox.push({ id: uid('f'), label: 'Campo', value: '' }); scheduleSave(); render(); } }
+    function updateInfoboxField(id, k, v) { const f = getActiveEntry()?.infobox?.find(x => x.id === id); if (f) { f[k] = v; scheduleSave(); } }
+    function removeInfoboxField(id) { const e = getActiveEntry(); if (e) { e.infobox = e.infobox.filter(x => x.id !== id); scheduleSave(); render(); } }
+    function confirmDeleteEntry(id) {
+      openConfirmModal('Excluir registro?', 'Esta ação não pode ser desfeita.', () => {
+        const w = getActiveWorld();
+        w.entries = w.entries.filter(e => e.id !== id);
+        state.activeEntryId = null;
+        scheduleSave(); render();
+      });
+    }
+    function openEntryImageModal() {
+      openModal(`
+        <div class="p-6">
+          <h3 class="font-cinzel text-lg font-bold text-accent mb-4">Imagem do Registro</h3>
+          <input type="file" id="entry-img-file" accept="image/*" class="w-full text-xs text-secondary mb-3 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-accent-soft file:text-accent" />
+          <input type="url" id="entry-img-url" placeholder="Ou cole uma URL https://..." class="w-full bg-app border border-subtle rounded-xl px-3 py-2 text-sm text-primary outline-none" />
+          <div class="flex justify-end gap-2 mt-5">
+            <button onclick="closeModal()" class="px-4 py-2 rounded-xl text-sm text-secondary">Cancelar</button>
+            <button onclick="confirmEntryImage()" class="px-5 py-2 rounded-xl text-sm font-semibold bg-gold-400 text-stone-950">Aplicar</button>
+          </div>
+        </div>
+      `);
+    }
+    function confirmEntryImage() {
+      const f = document.getElementById('entry-img-file'), u = document.getElementById('entry-img-url');
+      const apply = (src) => { getActiveEntry().image = src; scheduleSave(); closeModal(); render(); };
+      if (f?.files?.[0]) { const r = new FileReader(); r.onload = e => apply(e.target.result); r.readAsDataURL(f.files[0]); }
+      else if (u?.value.trim()) apply(u.value.trim());
+    }
+
+    /* ==========================================================================
+       16. MAPA INTERATIVO
+       ========================================================================== */
+    function renderInteractiveMapSection(world, entry) {
+      const pins = entry.mapPins || [];
+      const activePin = pins.find(p => p.id === state.activePinId) || null;
+      const linked = activePin?.linkedEntryId ? world.entries.find(e => e.id === activePin.linkedEntryId) : null;
+      return `
+        <div class="mb-8 bg-surface border border-subtle rounded-2xl overflow-hidden shadow-lg">
+          <div class="px-5 py-3 border-b border-subtle flex flex-wrap items-center justify-between gap-2">
+            <h3 class="font-cinzel text-sm font-bold text-primary flex items-center gap-2"><i data-lucide="map-pin" class="w-4 h-4 text-accent"></i> Mapa Interativo (${pins.length} marcadores)</h3>
+            <div class="flex items-center gap-2">
+              <button onclick="openEntryImageModal()" class="px-3 py-1.5 rounded-xl bg-elevated border border-subtle text-xs text-primary">Trocar Mapa</button>
+              <button onclick="state.mapPinMode=!state.mapPinMode; render();" class="px-3 py-1.5 rounded-xl text-xs font-semibold ${state.mapPinMode ? 'bg-gold-400 text-stone-950' : 'bg-accent-soft text-accent'}">${state.mapPinMode ? 'Clique no mapa...' : '+ Marcador'}</button>
+            </div>
+          </div>
+          <div class="relative bg-app select-none">
+            ${entry.image ? `
+              <div id="interactive-map-canvas" onclick="handleMapClick(event)" class="relative w-full ${state.mapPinMode ? 'cursor-crosshair' : ''}">
+                <img src="${entry.image}" class="w-full max-h-[480px] object-contain mx-auto block" />
+                ${pins.map(pin => `
+                  <button type="button" onclick="event.stopPropagation(); state.activePinId=state.activePinId==='${pin.id}'?null:'${pin.id}'; render();"
+                    style="left:${pin.x}%; top:${pin.y}%;" class="map-pin absolute z-20 flex flex-col items-center">
+                    <span class="px-2 py-0.5 mb-1 rounded bg-black/80 text-amber-300 text-[10px] font-medium whitespace-nowrap border border-gold-400/40">${escapeHtml(pin.title)}</span>
+                    <div class="w-6 h-6 rounded-full text-stone-950 shadow-lg flex items-center justify-center border-2 border-stone-950" style="background:${pin.color || '#d4af37'}"><i data-lucide="map-pin" class="w-3.5 h-3.5"></i></div>
+                  </button>
+                `).join('')}
+              </div>
+            ` : `<div class="p-10 text-center text-xs text-secondary">Envie a imagem do mapa para adicionar marcadores.</div>`}
+          </div>
+          ${activePin ? `
+            <div class="p-4 bg-elevated border-t border-subtle flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h4 class="font-cinzel text-sm font-bold text-accent">${escapeHtml(activePin.title)}</h4>
+                <p class="text-xs text-primary mt-0.5">${escapeHtml(activePin.desc || '')}</p>
+                ${linked ? `<button onclick="jumpToEntry('${linked.tabId}', '${linked.id}')" class="mt-1.5 text-xs text-accent hover:underline flex items-center gap-1"><i data-lucide="link-2" class="w-3 h-3"></i> Abrir ficha: ${escapeHtml(linked.title)}</button>` : ''}
+              </div>
+              <button onclick="deleteMapPin('${activePin.id}')" class="px-3 py-1.5 rounded-lg bg-red-500/15 text-red-400 text-xs">Remover</button>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+    function handleMapClick(e) {
+      if (!state.mapPinMode) return;
+      const rect = document.getElementById('interactive-map-canvas').getBoundingClientRect();
+      const x = (((e.clientX - rect.left) / rect.width) * 100).toFixed(2);
+      const y = (((e.clientY - rect.top) / rect.height) * 100).toFixed(2);
+      state.mapPinMode = false;
+      const world = getActiveWorld();
+      openModal(`
+        <div class="p-6">
+          <h3 class="font-cinzel text-lg font-bold text-accent mb-4">Novo Marcador</h3>
+          <div class="space-y-3">
+            <input id="pin-title" type="text" placeholder="Nome do Local *" class="w-full bg-app border border-subtle rounded-xl px-3 py-2 text-sm text-primary outline-none" />
+            <textarea id="pin-desc" rows="2" placeholder="Descrição..." class="w-full bg-app border border-subtle rounded-xl px-3 py-2 text-xs text-primary outline-none"></textarea>
+            <select id="pin-link" class="w-full bg-app border border-subtle rounded-xl px-3 py-2 text-xs text-primary outline-none">
+              <option value="">Vincular a uma ficha (opcional)</option>
+              ${world.entries.map(ent => `<option value="${ent.id}">${escapeHtml(ent.title)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="flex justify-end gap-2 mt-5">
+            <button onclick="closeModal()" class="px-4 py-2 rounded-xl text-sm text-secondary">Cancelar</button>
+            <button onclick="saveMapPin(${x}, ${y})" class="px-5 py-2 rounded-xl text-sm font-semibold bg-gold-400 text-stone-950">Salvar</button>
+          </div>
+        </div>
+      `);
+    }
+    function saveMapPin(x, y) {
+      const title = document.getElementById('pin-title').value.trim();
+      if (!title) return showToast('Informe o nome do local.', 'error');
+      const e = getActiveEntry();
+      e.mapPins = e.mapPins || [];
+      e.mapPins.push({ id: uid('pin'), x, y, title, desc: document.getElementById('pin-desc').value.trim(), color: '#d4af37', linkedEntryId: document.getElementById('pin-link').value });
+      scheduleSave(); closeModal(); render();
+    }
+    function deleteMapPin(id) {
+      const e = getActiveEntry();
+      e.mapPins = (e.mapPins || []).filter(p => p.id !== id);
+      state.activePinId = null; scheduleSave(); render();
+    }
+
+    /* ==========================================================================
+       17. MODAIS E INICIALIZAÇÃO
+       ========================================================================== */
+    function openModal(html) {
+      const root = document.getElementById('modal-root');
+      root.innerHTML = `<div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fade" onclick="if(event.target===this) closeModal()"><div class="w-full max-w-md bg-surface border border-subtle rounded-2xl shadow-2xl overflow-hidden">${html}</div></div>`;
+      lucide.createIcons({ nodes: [root] });
+    }
+    function closeModal() { document.getElementById('modal-root').innerHTML = ''; }
+
+    let pendingConfirmAction = null;
+    function openConfirmModal(title, msg, fn) {
+      pendingConfirmAction = fn;
+      openModal(`
+        <div class="p-6">
+          <h3 class="font-cinzel text-lg font-bold text-primary mb-2">${escapeHtml(title)}</h3>
+          <p class="text-sm text-secondary mb-6">${escapeHtml(msg)}</p>
+          <div class="flex justify-end gap-2">
+            <button onclick="closeModal()" class="px-4 py-2 rounded-xl text-sm text-secondary hover:bg-elevated">Cancelar</button>
+            <button onclick="const f=pendingConfirmAction; pendingConfirmAction=null; closeModal(); if(f) f();" class="px-4 py-2 rounded-xl text-sm font-semibold bg-red-600 text-white">Excluir</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function render() {
+      const app = document.getElementById('app');
+      app.innerHTML = state.view === 'worlds' ? renderWorldsScreen() : renderWorkspace();
+      lucide.createIcons();
+    }
+
+    async function initApp() {
+      await StorageDB.init();
+      const saved = await StorageDB.load();
+      if (saved && Array.isArray(saved.worlds)) {
+        state.data = saved;
+      } else {
+        state.data = createSampleData();
+        await StorageDB.save(state.data);
+      }
+      applyTheme();
+      render();
+    }
+
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
