@@ -2649,26 +2649,105 @@
       `;
     }
 
-    const DEFAULT_CHARACTER_FIELDS = [
-      'Pseudônimos',
-      'Afiliação',
-      'Raça',
-      'Gênero',
-      'Idade',
-      'Altura',
-      'Cor da pele / cabelo / pelos',
-      'Cor dos olhos',
-      'Personalidade',
-      'Singularidade',
-      'Status'
-];
+    const DEFAULT_INFOBOX_FIELDS = {
+      'tab-chars': [
+        'Pseudônimos',
+        'Afiliação',
+        'Raça',
+        'Gênero',
+        'Idade',
+        'Altura',
+        'Cor da pele / cabelo / pelos',
+        'Cor dos olhos',
+        'Personalidade',
+        'Singularidade',
+        'Status'
+      ],
+      'tab-races': [
+        'Nome / Etnônimo',
+        'Classificação / Natureza',
+        'Status',
+        'Sub-raças / Linhagens',
+        'Criação',
+        'Expectativa de vida',
+        'Porte / Altura média',
+        'Traços marcantes',
+        'Habilidades inatas',
+        'Afinidade mágica / Tecnológica',
+        'Habitat principal',
+        'Religiões',
+        'Estrutura social',
+        'Relações diplomáticas / Aliados',
+        'Rivais / Inimigos históricos'
+      ],
+      'tab-weapons': [
+        'Nome / Títulos',
+        'Tipo / Categoria',
+        'Raridade',
+        'Status',
+        'Aparência',
+        'Material',
+        'Origem',
+        'Poder / Encantamento',
+        'Efeito colateral / Maldição',
+        'Fraquezas / Limitações',
+        'Portador atual',
+        'Portadores anteriores'
+      ],
+      'tab-religions': [
+        'Divindade(s)',
+        'Símbolo Sagrado',
+        'Sede',
+        'Doutrina Central'
+      ],
+      'tab-events': [
+        'Data / Era',
+        'Local',
+        'Envolvidos',
+        'Consequência'
+      ],
+      'tab-families': [
+        'Lema',
+        'Sede',
+        'Líder Atual',
+        'Brasão',
+        'Alianças'
+      ],
+      'tab-wb': [
+        'Categoria',
+        'Era',
+        'Importância',
+        'Localização'
+      ],
+      'tab-map': [
+        'Continente',
+        'Clima',
+        'Capital',
+        'População',
+        'Reino/Domínio'
+      ]
+      'bestiário': [
+        'Classificação',
+        'Habitat',
+        'Nível de Ameaça',
+        'Fraquezas'
+      ],
+    };
 
     function createNewEntry(tabId) {
       const world = getActiveWorld();
       const tab = world.tabs.find(t => t.id === tabId);
-      const isCharTab = tab && (tab.id === 'tab-chars' || tab.name.toLowerCase().includes('personage'));
-      const fields = isCharTab ? DEFAULT_CHARACTER_FIELDS : (tab?.suggestedFields || ['Tipo', 'Status']);
-    
+      const tabNameLower = (tab?.name || '').trim().toLowerCase();
+
+      // 1. Procura pelo ID fixo da aba (ex: 'tab-races', 'tab-weapons')
+      // 2. Se for uma aba personalizada, procura pelo nome dela em minúsculas
+      // 3. Caso contrário, usa o padrão genérico
+      const fields =
+        DEFAULT_INFOBOX_FIELDS[tab?.id] ||
+        DEFAULT_INFOBOX_FIELDS[tabNameLower] ||
+        tab?.suggestedFields ||
+        ['Tipo', 'Status'];
+
       const entry = {
         id: uid('entry'), tabId, title: `Novo registro de ${tab?.name || 'Wiki'}`, subtitle: '', tags: '', image: '', imageCaption: '', content: '', secrets: '',
         infobox: fields.map(l => ({ id: uid('f'), label: l, value: '' })),
@@ -2677,7 +2756,7 @@
       world.entries.unshift(entry);
       state.activeEntryId = entry.id; state.secretsRevealed = false;
       scheduleSave(); render();
-}
+    }
     
     function openEntry(id) { state.activeEntryId = id; state.secretsRevealed = false; state.mapPinMode = false; render(); }
 
@@ -2764,14 +2843,17 @@
                 ${(entry.infobox || []).map((f, idx, arr) => {
                   const isRaceField = (f.label || '').trim().toLowerCase() === 'raça';
                   return `
-                  <div class="flex items-center gap-1 bg-app/60 border border-subtle rounded-xl p-2">
-                    <div class="flex flex-col shrink-0 -my-1">
+                  <div class="flex items-start gap-1 bg-app/60 border border-subtle rounded-xl p-2">
+                    <div class="flex flex-col shrink-0 mt-0.5">
                       <button type="button" onclick="moveInfoboxField(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} title="Subir campo" class="text-secondary hover:text-accent disabled:opacity-20"><i data-lucide="chevron-up" class="w-3 h-3"></i></button>
                       <button type="button" onclick="moveInfoboxField(${idx}, 1)" ${idx === arr.length - 1 ? 'disabled' : ''} title="Descer campo" class="text-secondary hover:text-accent disabled:opacity-20"><i data-lucide="chevron-down" class="w-3 h-3"></i></button>
                     </div>
-                    <input type="text" value="${escapeHtml(f.label)}" oninput="updateInfoboxField('${f.id}', 'label', this.value)" class="w-2/5 bg-transparent text-xs font-semibold text-accent outline-none" />
-                    <input type="text" value="${escapeHtml(f.value)}" ${isRaceField ? 'list="races-datalist"' : ''} oninput="updateInfoboxField('${f.id}', 'value', this.value)" class="w-3/5 bg-transparent text-xs text-primary outline-none border-l border-subtle pl-2" />
-                    <button type="button" onclick="removeInfoboxField('${f.id}')" title="Remover campo" class="text-secondary hover:text-red-400 shrink-0"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+                    <input type="text" value="${escapeHtml(f.label)}" oninput="updateInfoboxField('${f.id}', 'label', this.value)" class="w-2/5 bg-transparent text-xs font-semibold text-accent outline-none pt-0.5" />
+                    ${isRaceField
+                      ? `<input type="text" value="${escapeHtml(f.value)}" list="races-datalist" oninput="updateInfoboxField('${f.id}', 'value', this.value)" class="w-3/5 bg-transparent text-xs text-primary outline-none border-l border-subtle pl-2 pt-0.5" />`
+                      : `<textarea rows="1" oninput="autoResizeTextarea(this); updateInfoboxField('${f.id}', 'value', this.value)" class="auto-resize-field w-3/5 bg-transparent text-xs text-primary outline-none border-l border-subtle pl-2 pt-0.5 resize-none overflow-hidden leading-relaxed">${escapeHtml(f.value)}</textarea>`
+                    }
+                    <button type="button" onclick="removeInfoboxField('${f.id}')" title="Remover campo" class="text-secondary hover:text-red-400 shrink-0 mt-0.5"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
                   </div>
                 `;
                 }).join('')}
@@ -2935,6 +3017,11 @@
       [e.infobox[index], e.infobox[target]] = [e.infobox[target], e.infobox[index]];
       scheduleSave();
       render();
+    }
+    function autoResizeTextarea(el) {
+      if (!el) return;
+      el.style.height = 'auto';
+      el.style.height = el.scrollHeight + 'px';
     }
     function confirmDeleteEntry(id) {
       openConfirmModal('Excluir registro?', 'Esta ação não pode ser desfeita.', () => {
@@ -3232,6 +3319,7 @@
       const app = document.getElementById('app');
       app.innerHTML = state.view === 'worlds' ? renderWorldsScreen() : renderWorkspace();
       lucide.createIcons();
+      document.querySelectorAll('.auto-resize-field').forEach(autoResizeTextarea);
     }
 
     async function initApp() {
