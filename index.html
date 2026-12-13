@@ -1134,7 +1134,7 @@
             <h3 class="font-cinzel text-lg font-bold text-accent flex items-center gap-2">
               <i data-lucide="palette" class="w-5 h-5"></i> Cor Principal do Site
             </h3>
-            <button type="button" onclick="closeModal()" class="p-1 text-secondary hover:text-primary"><i data-lucide="x" class="w-4 h-4"></i> Tema </button>
+            <button type="button" onclick="closeModal()" class="p-1 text-secondary hover:text-primary"><i data-lucide="x" class="w-4 h-4"></i></button>
           </div>
           <p class="text-xs text-secondary mb-4">Escolha uma das paletas prontas ou selecione qualquer cor personalizada abaixo.</p>
           <div class="grid grid-cols-2 gap-2 mb-5">
@@ -1515,7 +1515,7 @@
                 <i data-lucide="download" class="w-3.5 h-3.5 text-accent"></i><span class="hidden sm:inline">Backup</span>
               </button>
               <button onclick="openAppearanceModal()" title="Personalizar cor principal" class="p-2 rounded-xl bg-elevated border border-subtle hover:border-gold-400 text-accent">
-                 i data-lucide="palette" class="w-4 h-4"></i> Tema
+                 <i data-lucide="palette" class="w-4 h-4"></i> 
               </button>
               <button onclick="toggleTheme()" class="p-2 rounded-xl bg-elevated border border-subtle hover:border-gold-400 text-accent">
                 <i data-lucide="${state.data.theme === 'dark' ? 'sun' : 'moon'}" class="w-4 h-4"></i>
