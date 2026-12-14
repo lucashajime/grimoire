@@ -240,8 +240,52 @@
     ];
 
     function makeSvgAvatar(initials, bg1, bg2, accent = '#d4af37') {
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${bg1}"/><stop offset="100%" stop-color="${bg2}"/></linearGradient></defs><rect width="240" height="240" fill="url(#g)"/><circle cx="120" cy="120" r="96" fill="none" stroke="${accent}" stroke-width="2" opacity="0.45"/><circle cx="120" cy="120" r="86" fill="none" stroke="${accent}" stroke-width="1" stroke-dasharray="4 4" opacity="0.3"/><text x="120" y="138" text-anchor="middle" font-family="Georgia, serif" font-size="68" font-weight="bold" fill="${accent}">${initials}</text></svg>`;
+      const text = String(initials || '?').trim().slice(0, 4) || '?';
+      const safeText = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const fontSize = text.length >= 4 ? 44 : (text.length === 3 ? 54 : 68);
+      const textY = text.length >= 4 ? 133 : (text.length === 3 ? 136 : 138);
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${bg1}"/><stop offset="100%" stop-color="${bg2}"/></linearGradient></defs><rect width="240" height="240" fill="url(#g)"/><circle cx="120" cy="120" r="96" fill="none" stroke="${accent}" stroke-width="2" opacity="0.45"/><circle cx="120" cy="120" r="86" fill="none" stroke="${accent}" stroke-width="1" stroke-dasharray="4 4" opacity="0.3"/><text x="120" y="${textY}" text-anchor="middle" font-family="Georgia, serif" font-size="${fontSize}" font-weight="bold" fill="${accent}">${safeText}</text></svg>`;
       return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
+    }
+
+    const AVATAR_PALETTES = [
+      ['#2c1e16', '#593b25'],
+      ['#361a24', '#6b2c3e'],
+      ['#1d2436', '#3d4c73'],
+      ['#162421', '#2b4a42'],
+      ['#2e2012', '#6b491c'],
+      ['#251b33', '#4b346b'],
+      ['#1b2630', '#344f66'],
+      ['#2e1a1a', '#5e2c2c']
+    ];
+
+    function getAutoInitials(title = '') {
+      const clean = String(title || '').replace(/[^\p{L}\p{N}\s]/gu, ' ').trim();
+      if (!clean) return '?';
+      const ignore = new Set(['de', 'da', 'do', 'dos', 'das', 'del', 'e', 'o', 'a', 'os', 'as', 'em', 'no', 'na']);
+      const allWords = clean.split(/\s+/).filter(Boolean);
+      const words = allWords.filter(w => !ignore.has(w.toLowerCase()));
+      const list = words.length > 0 ? words : allWords;
+      if (list.length === 1) return list[0].slice(0, 2).toUpperCase();
+      return (list[0][0] + list[list.length - 1][0]).toUpperCase();
+    }
+
+    function getEntryDisplayImage(entry) {
+      if (!entry) return makeSvgAvatar('?', '#26211c', '#3d332a');
+      // Se você importou uma imagem ou URL, ela sempre tem prioridade
+      if (entry.image) return entry.image;
+      const initials = (entry.avatarInitials && entry.avatarInitials.trim())
+        ? entry.avatarInitials.trim().slice(0, 4).toUpperCase()
+        : getAutoInitials(entry.title);
+      const seedStr = String(entry.id || entry.title || '0');
+      let hash = 0;
+      for (let i = 0; i < seedStr.length; i++) {
+        hash = ((hash << 5) - hash) + seedStr.charCodeAt(i);
+        hash |= 0;
+      }
+      const [bg1, bg2] = AVATAR_PALETTES[Math.abs(hash) % AVATAR_PALETTES.length];
+      const accent = state.data?.accentColor || localStorage.getItem('grimorio_accent_color') || '#d4af37';
+      return makeSvgAvatar(initials, bg1, bg2, accent);
     }
 
     const DEFAULT_TABS_TEMPLATE = () => [
@@ -2293,7 +2337,7 @@
       const char = node.characterId ? world.entries.find(e => e.id === node.characterId) : null;
       if (char) {
         const sub = char.subtitle || (char.infobox?.[0]?.value || 'Personagem');
-        return { name: char.title, subtitle: sub, image: char.image, isLinked: true, char };
+        return { name: char.title, subtitle: sub, image: getEntryDisplayImage(char), isLinked: true, char };
       }
       return {
         name: node.customName || 'Sem Nome',
@@ -2595,7 +2639,7 @@
               ${chars.length === 0 ? `<p class="text-xs text-secondary p-2">Nenhum personagem criado na aba Personagens ainda.</p>` : chars.map(c => `
                 <button type="button" data-char-name="${escapeHtml(c.title.toLowerCase())}" onclick="addExistingCharToTree('${c.id}')"
                   class="char-pick-item w-full flex items-center gap-2.5 p-2 rounded-xl hover:bg-accent-soft text-left transition">
-                  <img src="${c.image || makeSvgAvatar(c.title.slice(0,2).toUpperCase(), '#222', '#444')}" class="w-9 h-9 rounded-lg object-cover border border-subtle shrink-0" />
+                  <img src="${getEntryDisplayImage(c)}" class="w-9 h-9 rounded-lg object-cover border border-subtle shrink-0" />
                   <div class="min-w-0 flex-1">
                     <p class="text-xs font-semibold text-primary truncate">${escapeHtml(c.title)}</p>
                     <p class="text-[11px] text-secondary truncate">${escapeHtml(c.subtitle || 'Personagem')}</p>
@@ -2741,7 +2785,7 @@
             ${entries.map(e => `
               <div onclick="openEntry('${e.id}')" class="group bg-surface border border-subtle hover:border-gold-400/70 rounded-2xl overflow-hidden cursor-pointer transition-all hover:-translate-y-0.5 flex flex-col">
                 <div class="h-40 bg-elevated relative overflow-hidden">
-                    ${e.image ? `<img src="${e.image}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />` : `<div class="w-full h-full flex items-center justify-center text-accent/40"><i data-lucide="${tab.icon || 'image'}" class="w-10 h-10"></i></div>`}
+                    <img src="${getEntryDisplayImage(e)}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
                     <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent"></div>
                     <div class="absolute top-2.5 right-2.5 opacity-100 sm:opacity-0 group-hover:opacity-100 transition z-10" onclick="event.stopPropagation()">
                       <button type="button" onclick="confirmDeleteEntry('${e.id}')" title="Excluir registro"
@@ -2940,14 +2984,23 @@
             <!-- Infobox Estilo Fandom -->
             <aside class="w-full lg:w-[32%] bg-surface border border-subtle rounded-2xl overflow-hidden shadow-lg lg:sticky lg:top-6">
               <div class="px-4 py-3.5 bg-gradient-to-r from-gold-600/35 via-gold-400/20 to-gold-600/35 border-b border-gold-400/30 text-center">
-                <h3 class="font-cinzel text-base font-bold text-primary truncate">${escapeHtml(entry.title)}</h3>
+                <h3 id="entry-infobox-title" class="font-cinzel text-base font-bold text-primary truncate">${escapeHtml(entry.title)}</h3>
                 <p class="text-[11px] text-accent">${escapeHtml(tab.name)}</p>
               </div>
               <div class="p-4 border-b border-subtle">
                 <div class="relative rounded-xl overflow-hidden bg-elevated border border-subtle aspect-[4/3] flex items-center justify-center">
-                  ${entry.image ? `<img src="${entry.image}" class="w-full h-full object-cover" />` : `<i data-lucide="image" class="w-8 h-8 text-secondary opacity-40"></i>`}
+                  <img id="entry-infobox-img" src="${getEntryDisplayImage(entry)}" class="w-full h-full object-cover" />
                   <button onclick="openEntryImageModal()" class="absolute bottom-2 right-2 px-2.5 py-1.5 rounded-lg bg-black/75 text-white text-xs flex items-center gap-1"><i data-lucide="camera" class="w-3.5 h-3.5 text-gold-400"></i> Imagem</button>
                 </div>
+                ${!entry.image ? `
+                  <div class="mt-2.5 flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-app/60 border border-subtle">
+                    <span class="text-[11px] text-secondary">Iniciais da arte:</span>
+                    <input id="entry-initials-input" type="text" maxlength="4" value="${escapeHtml(entry.avatarInitials || '')}"
+                      placeholder="${escapeHtml(getAutoInitials(entry.title))}"
+                      oninput="updateEntryField('avatarInitials', this.value)"
+                      class="w-16 bg-transparent text-right text-xs font-cinzel font-bold uppercase text-accent outline-none placeholder:opacity-50" />
+                  </div>
+                ` : ''}
                 <input type="text" value="${escapeHtml(entry.imageCaption || '')}" oninput="updateEntryField('imageCaption', this.value)" placeholder="Legenda..." class="w-full mt-2 bg-transparent text-center text-xs italic text-secondary outline-none" />
               </div>
               <div class="p-4 space-y-2">
@@ -3011,7 +3064,8 @@
               ${chars.map(c => `
                 <div class="flex items-center gap-2 p-3 rounded-xl bg-app border border-subtle hover:border-gold-400 transition">
                   <button type="button" onclick="jumpToEntry('${c.tabId}', '${c.id}')" class="flex items-center gap-3 min-w-0 flex-1 text-left">
-                    <img src="${c.image || makeSvgAvatar((c.title || '?').slice(0, 2).toUpperCase(), '#222', '#444')}"
+                    <img src="${getEntryDisplayImage(c)}"
+                         ```[cite: 4]
                       class="w-11 h-11 rounded-lg object-cover border border-subtle shrink-0" />
                     <div class="min-w-0 flex-1">
                       <p class="font-cinzel text-sm font-bold text-primary truncate">${escapeHtml(c.title)}</p>
@@ -3056,7 +3110,8 @@
                 <label data-char-name="${escapeHtml((c.title || '').toLowerCase())}"
                   class="race-char-item flex items-center gap-2.5 p-2 rounded-xl hover:bg-elevated cursor-pointer transition">
                   <input type="checkbox" class="race-char-cb accent-amber-500" value="${c.id}" ${isLinked ? 'checked' : ''} />
-                  <img src="${c.image || makeSvgAvatar((c.title || '?').slice(0, 2).toUpperCase(), '#222', '#444')}"
+                  <img src="${getEntryDisplayImage(c)}"
+                       ```[cite: 4]
                     class="w-8 h-8 rounded-lg object-cover border border-subtle shrink-0" />
                   <div class="min-w-0 flex-1">
                     <p class="text-xs font-semibold text-primary truncate">${escapeHtml(c.title)}</p>
@@ -3123,7 +3178,22 @@
       showToast(`"${char.title}" desvinculado de "${raceEntry.title}".`);
     }
 
-    function updateEntryField(f, v) { const e = getActiveEntry(); if (e) { e[f] = v; scheduleSave(); } }
+    function updateEntryField(f, v) {
+      const e = getActiveEntry();
+      if (!e) return;
+      e[f] = v;
+      if (f === 'title' || f === 'avatarInitials') {
+        const titleEl = document.getElementById('entry-infobox-title');
+        if (titleEl && f === 'title') titleEl.textContent = v;
+        if (!e.image) {
+          const imgEl = document.getElementById('entry-infobox-img');
+          if (imgEl) imgEl.src = getEntryDisplayImage(e);
+          const initInput = document.getElementById('entry-initials-input');
+          if (initInput && f === 'title') initInput.placeholder = getAutoInitials(v);
+        }
+      }
+      scheduleSave();
+    }
     function addInfoboxField() { const e = getActiveEntry(); if (e) { e.infobox.push({ id: uid('f'), label: 'Campo', value: '' }); scheduleSave(); render(); } }
     function updateInfoboxField(id, k, v) { const f = getActiveEntry()?.infobox?.find(x => x.id === id); if (f) { f[k] = v; scheduleSave(); } }
     function removeInfoboxField(id) { const e = getActiveEntry(); if (e) { e.infobox = e.infobox.filter(x => x.id !== id); scheduleSave(); render(); } }
@@ -3154,17 +3224,29 @@
       });
     }
     function openEntryImageModal() {
+      const entry = getActiveEntry();
       openModal(`
         <div class="p-6">
           <h3 class="font-cinzel text-lg font-bold text-accent mb-4">Imagem do Registro</h3>
           <input type="file" id="entry-img-file" accept="image/*" class="w-full text-xs text-secondary mb-3 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-accent-soft file:text-accent" />
           <input type="url" id="entry-img-url" placeholder="Ou cole uma URL https://..." class="w-full bg-app border border-subtle rounded-xl px-3 py-2 text-sm text-primary outline-none" />
-          <div class="flex justify-end gap-2 mt-5">
-            <button onclick="closeModal()" class="px-4 py-2 rounded-xl text-sm text-secondary">Cancelar</button>
-            <button onclick="confirmEntryImage()" class="px-5 py-2 rounded-xl text-sm font-semibold bg-gold-400 text-stone-950">Aplicar</button>
+          <div class="flex items-center justify-between gap-2 mt-5">
+            ${entry?.image ? `<button type="button" onclick="resetEntryImageToInitials()" class="text-xs text-secondary hover:text-accent">Usar iniciais</button>` : '<span></span>'}
+            <div class="flex gap-2">
+              <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl text-sm text-secondary">Cancelar</button>
+              <button type="button" onclick="confirmEntryImage()" class="px-5 py-2 rounded-xl text-sm font-semibold bg-gold-400 text-stone-950">Aplicar</button>
+            </div>
           </div>
         </div>
       `);
+    }
+    function resetEntryImageToInitials() {
+      const e = getActiveEntry();
+      if (!e) return;
+      e.image = '';
+      scheduleSave();
+      closeModal();
+      render();
     }
     function confirmEntryImage() {
       const f = document.getElementById('entry-img-file'), u = document.getElementById('entry-img-url');
